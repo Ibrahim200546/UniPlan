@@ -1,0 +1,37 @@
+<resources>
+    <string name="first_alarm_title">Будильник на первую пару</string>
+    <string name="first_alarm_rules">На ближайший учебный день: от 10 км — за 2 часа, от 5 км — за 1 час, ближе 5 км — за 30 минут. Один будильник, без фонового отслеживания.</string>
+    <string name="first_alarm_campus_unset">Место учёбы не задано. Укажите координаты или сохраните текущее место, когда будете на учёбе.</string>
+    <string name="first_alarm_campus_saved">Учебное место сохранено только на этом устройстве.</string>
+    <string name="first_alarm_latitude">Широта места учёбы</string>
+    <string name="first_alarm_longitude">Долгота места учёбы</string>
+    <string name="first_alarm_set_campus">Сохранить координаты</string>
+    <string name="first_alarm_here_campus">Я сейчас на учёбе</string>
+    <string name="first_alarm_distance_help">Расстояние считается по прямой, не по дороге. Можно указать его вручную без доступа к геолокации.</string>
+    <string name="first_alarm_distance">Расстояние до места учёбы, км</string>
+    <string name="first_alarm_here_distance">Измерить от текущего места</string>
+    <string name="first_alarm_idle">Введите расстояние или определите его по геолокации.</string>
+    <string name="first_alarm_preview">Рассчитать время</string>
+    <string name="first_alarm_none">Активного будильника нет.</string>
+    <string name="first_alarm_cancel">Отменить будильник</string>
+    <string name="first_alarm_invalid_campus">Широта должна быть от −90 до 90, долгота — от −180 до 180.</string>
+    <string name="first_alarm_location_denied">Доступ к геолокации не предоставлен. Введите расстояние или координаты вручную.</string>
+    <string name="first_alarm_campus_needs_precise">Для сохранения места учёбы нужна точная геолокация. Разрешите её в настройках Android или введите координаты вручную.</string>
+    <string name="first_alarm_location_failed">Не удалось достаточно точно определить место. Проверьте настройки геолокации или введите данные вручную.</string>
+    <string name="first_alarm_locating">Определяем текущее место…</string>
+    <string name="first_alarm_location_uncertain">Погрешность затрагивает границу 5 или 10 км. Укажите расстояние вручную или попробуйте точную геолокацию.</string>
+    <string name="first_alarm_location_ready">Расстояние рассчитано. Текущие координаты не сохранены.</string>
+    <string name="first_alarm_invalid_distance">Введите число от 0 до 20 100 км.</string>
+    <string name="first_alarm_no_lessons">Сначала добавьте занятия в расписание.</string>
+    <string name="first_alarm_too_late">Время срабатывания уже прошло. После начала сегодняшней первой пары расчёт будет сделан на следующий учебный день.</string>
+    <string name="first_alarm_confirm">Первая пара: %1$s\nБудильник: %2$s\nРасстояние: %3$.2f км (%4$d мин до пары).\n\nБудильник одноразовый. Проверьте громкость и режим «Не беспокоить».</string>
+    <string name="first_alarm_set">Поставить будильник</string>
+    <string name="first_alarm_changed">Время или расписание изменилось. Рассчитайте будильник заново.</string>
+    <string name="first_alarm_exact">Разрешите UniPlan ставить точные будильники, затем повторите расчёт.</string>
+    <string name="first_alarm_notifications">Разрешите звуковые уведомления будильника, затем повторите расчёт.</string>
+    <string name="first_alarm_success">Будильник поставлен.</string>
+    <string name="first_alarm_failed">Будильник не поставлен. Проверьте разрешения Android и повторите расчёт.</string>
+    <string name="first_alarm_scheduled">Поставлен на %1$s</string>
+    <string name="first_alarm_ring">Пора готовиться к первой паре.</string>
+    <string name="first_alarm_dismiss">Выключить</string>
+</resources>

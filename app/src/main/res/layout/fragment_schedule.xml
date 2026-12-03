@@ -7,6 +7,16 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/easyAdd" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/import_title" android:layout_marginEnd="4dp" android:textSize="12sp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/reminders" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/reminder_button" android:textSize="12sp" />
     </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/examsButton"
+            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp"
+            android:layout_marginEnd="4dp" android:text="@string/exams_title" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/firstAlarmButton"
+            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp"
+            android:text="@string/first_alarm_title" />
+    </LinearLayout>
     <TextView android:id="@+id/todayText" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/core_weekly" android:textSize="13sp" android:tag="muted" android:layout_marginTop="4dp" android:layout_marginBottom="18dp" />
     <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:tag="mint" app:cardCornerRadius="22dp" app:strokeWidth="0dp">
         <Spinner android:id="@+id/daySpinner" android:layout_width="match_parent" android:layout_height="56dp" android:paddingHorizontal="12dp" android:contentDescription="@string/core_day" />

@@ -34,4 +34,7 @@
 </fragment>
 <fragment android:id="@+id/appearanceFragment" android:name="kz.uniplan.app.ui.profile.AppearanceFragment" android:label="@string/appearance_title" />
 <fragment android:id="@+id/scheduleImportFragment" android:name="kz.uniplan.app.ui.schedule.ScheduleImportFragment" android:label="@string/import_title" />
+<fragment android:id="@+id/examsFragment" android:name="kz.uniplan.app.ui.exams.ExamsFragment" android:label="@string/exams_title" />
+<fragment android:id="@+id/chatFragment" android:name="kz.uniplan.app.ui.chat.ChatFragment" android:label="@string/chat" />
+<fragment android:id="@+id/firstLessonAlarmFragment" android:name="kz.uniplan.app.ui.schedule.FirstLessonAlarmFragment" android:label="@string/first_alarm_title" />
 </navigation>

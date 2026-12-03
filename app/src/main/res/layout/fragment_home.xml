@@ -31,6 +31,9 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/chatButton"
+            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/chat" />
         <androidx.fragment.app.FragmentContainerView android:id="@+id/quickActions" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="16dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/core_subjects" android:textAppearance="@style/TextAppearance.UniPlan.Section" />

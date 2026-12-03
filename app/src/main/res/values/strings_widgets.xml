@@ -1,0 +1,12 @@
+<resources>
+    <string name="widget_next_title">Келесі сабақ</string>
+    <string name="widget_next_description">Келесі сабақтың пәні, уақыты және аудиториясы</string>
+    <string name="widget_today_title">Бүгінгі кесте</string>
+    <string name="widget_today_description">Бүгінгі сабақтар және толық кестеге өту</string>
+    <string name="widget_loading">Кесте жүктелуде…</string>
+    <string name="widget_sign_in">UniPlan қолданбасына кіріңіз</string>
+    <string name="widget_empty">Кестеде сабақтар жоқ</string>
+    <string name="widget_empty_today">Бүгін сабақ жоқ</string>
+    <string name="widget_unavailable">Кесте қолжетімсіз. UniPlan қолданбасын ашыңыз.</string>
+    <string name="widget_more">Тағы %1$d</string>
+</resources>

@@ -1,0 +1,27 @@
+<resources>
+    <string name="exams_title">Экзамены</string>
+    <string name="exam_next">До ближайшего экзамена</string>
+    <string name="exam_no_upcoming">Нет предстоящих экзаменов</string>
+    <string name="exam_empty">Расписание экзаменов ещё не добавлено.</string>
+    <string name="exam_days">Дни</string>
+    <string name="exam_hours">Часы</string>
+    <string name="exam_minutes">Минуты</string>
+    <string name="exam_seconds">Секунды</string>
+    <string name="exam_time_zone">UTC+05:00</string>
+    <string name="exam_count_unit">%1$s: %2$s</string>
+    <string name="exam_dash">––</string>
+    <string name="exam_import_help">Скопируйте таблицу с заголовками. Дата, время и предмет обязательны, аудитория необязательна.</string>
+    <string name="exam_input_hint">Дата | Время | Предмет | Аудитория</string>
+    <string name="exam_paste">Вставить из буфера</string>
+    <string name="exam_preview">Предпросмотр</string>
+    <string name="exam_import">Добавить в расписание</string>
+    <string name="exam_count">Предпросмотр: %1$d</string>
+    <string name="exam_error_row">Проверьте дату, время и предмет в строке %1$d.</string>
+    <string name="exam_error_format">Не удалось прочитать таблицу. Скопируйте её вместе с заголовками столбцов.</string>
+    <string name="exam_error_limit">Таблица слишком большая. Вставьте её частями.</string>
+    <string name="exam_error_capacity">В расписании можно сохранить не более 200 экзаменов.</string>
+    <string name="exam_error_storage">Не удалось прочитать расписание. Сохранённые данные не изменены.</string>
+    <string name="exam_saved">Расписание сохранено.</string>
+    <string name="exam_remove">Удалить из расписания</string>
+    <string name="exam_remove_confirm">Удалить из расписания экзамен «%1$s»?</string>
+</resources>

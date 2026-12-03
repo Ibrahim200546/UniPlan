@@ -1,0 +1,37 @@
+<resources>
+    <string name="first_alarm_title">Бірінші сабаққа оятқыш</string>
+    <string name="first_alarm_rules">Келесі оқу күніне: 10 км-ден бастап — 2 сағат, 5 км-ден бастап — 1 сағат, 5 км-ден жақын болса — 30 минут бұрын. Оятқыш бір рет қоңырау шалады; фондық бақылау жоқ.</string>
+    <string name="first_alarm_campus_unset">Оқу орны белгіленбеген. Координаттарын енгізіңіз немесе оқу орнында тұрған кезде ағымдағы орынды сақтаңыз.</string>
+    <string name="first_alarm_campus_saved">Оқу орны тек осы құрылғыда сақталды.</string>
+    <string name="first_alarm_latitude">Оқу орнының ендігі</string>
+    <string name="first_alarm_longitude">Оқу орнының бойлығы</string>
+    <string name="first_alarm_set_campus">Координаттарды сақтау</string>
+    <string name="first_alarm_here_campus">Қазір оқу орнында тұрмын</string>
+    <string name="first_alarm_distance_help">Қашықтық жол арқылы емес, түзу сызықпен есептеледі. Геолокациясыз қолмен енгізуге болады.</string>
+    <string name="first_alarm_distance">Оқу орнына дейінгі қашықтық, км</string>
+    <string name="first_alarm_here_distance">Қазіргі орнымнан өлшеу</string>
+    <string name="first_alarm_idle">Қашықтықты енгізіңіз немесе геолокация арқылы анықтаңыз.</string>
+    <string name="first_alarm_preview">Уақытты есептеу</string>
+    <string name="first_alarm_none">Белсенді оятқыш жоқ.</string>
+    <string name="first_alarm_cancel">Оятқышты болдырмау</string>
+    <string name="first_alarm_invalid_campus">Ендік −90 мен 90 аралығында, бойлық −180 мен 180 аралығында болуы керек.</string>
+    <string name="first_alarm_location_denied">Геолокацияға рұқсат берілмеді. Қашықтықты немесе координаттарды қолмен енгізіңіз.</string>
+    <string name="first_alarm_campus_needs_precise">Оқу орнын сақтау үшін нақты геолокация қажет. Android баптауларында рұқсат беріңіз немесе координаттарды қолмен енгізіңіз.</string>
+    <string name="first_alarm_location_failed">Орналасқан жерді жеткілікті дәлдікпен анықтау мүмкін болмады. Геолокация баптауларын тексеріңіз немесе деректерді қолмен енгізіңіз.</string>
+    <string name="first_alarm_locating">Ағымдағы орынды анықтау…</string>
+    <string name="first_alarm_location_uncertain">Өлшеу ауытқуы 5 не 10 км шегінен асады. Қашықтықты қолмен енгізіңіз немесе нақты геолокацияны қолданыңыз.</string>
+    <string name="first_alarm_location_ready">Қашықтық есептелді. Ағымдағы координаттар сақталмады.</string>
+    <string name="first_alarm_invalid_distance">0-ден 20 100 км-ге дейінгі санды енгізіңіз.</string>
+    <string name="first_alarm_no_lessons">Алдымен кестеге сабақтарды қосыңыз.</string>
+    <string name="first_alarm_too_late">Қоңырау уақыты өтіп кетті. Бүгінгі бірінші сабақ басталғаннан кейін келесі оқу күні есептеледі.</string>
+    <string name="first_alarm_confirm">Бірінші сабақ: %1$s\nОятқыш: %2$s\nҚашықтық: %3$.2f км (сабаққа %4$d мин қалғанда).\n\nОятқыш бір рет қоңырау шалады. Дыбыс деңгейін және «Мазаламау» режимін тексеріңіз.</string>
+    <string name="first_alarm_set">Оятқышты қою</string>
+    <string name="first_alarm_changed">Уақыт немесе кесте өзгерді. Оятқыш уақытын қайта есептеңіз.</string>
+    <string name="first_alarm_exact">UniPlan қолданбасына нақты оятқыштар қоюға рұқсат беріп, қайта есептеңіз.</string>
+    <string name="first_alarm_notifications">Оятқыштың дыбыстық хабарландыруларына рұқсат беріп, қайта есептеңіз.</string>
+    <string name="first_alarm_success">Оятқыш қойылды.</string>
+    <string name="first_alarm_failed">Оятқыш қойылмады. Android рұқсаттарын тексеріп, қайта есептеңіз.</string>
+    <string name="first_alarm_scheduled">Қоңырау уақыты: %1$s</string>
+    <string name="first_alarm_ring">Бірінші сабаққа дайындалатын уақыт.</string>
+    <string name="first_alarm_dismiss">Өшіру</string>
+</resources>

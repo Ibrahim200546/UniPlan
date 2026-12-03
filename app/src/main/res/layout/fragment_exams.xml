@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/examScroll" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:id="@+id/examHeading" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/exam_next"
+            android:textAppearance="@style/TextAppearance.UniPlan.Heading" />
+        <LinearLayout android:id="@+id/examRings" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal"
+            android:layout_marginTop="12dp" android:layout_marginBottom="16dp" />
+        <TextView android:id="@+id/examNextTitle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center"
+            android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
+        <TextView android:id="@+id/examNextDetails" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center" android:tag="muted"
+            android:layout_marginTop="6dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/examEasyAdd"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:layout_marginTop="18dp" android:text="@string/import_title" />
+        <LinearLayout android:id="@+id/examImportPanel" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <TextView android:id="@+id/examImportHelp" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginVertical="8dp"
+                android:text="@string/exam_import_help" />
+            <EditText android:id="@+id/examInput" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minLines="3" android:maxLines="6"
+                android:gravity="top|start" android:inputType="textMultiLine|textNoSuggestions"
+                android:hint="@string/exam_input_hint" android:saveEnabled="false"
+                android:importantForAutofill="no" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/examPaste"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/exam_paste" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/examPreview"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/exam_preview" />
+            <TextView android:id="@+id/examFeedback" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+            <LinearLayout android:id="@+id/examPreviewRows" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/examSave"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/exam_import" android:visibility="gone" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:text="@string/exams_title"
+            android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
+        <LinearLayout android:id="@+id/examRows" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>
