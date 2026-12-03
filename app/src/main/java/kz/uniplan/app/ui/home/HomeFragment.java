@@ -44,6 +44,7 @@ public class HomeFragment extends BaseFragment implements QuickActionsFragment.C
         b.lessonsList.setLayoutManager(new LinearLayoutManager(requireContext()));b.lessonsList.setAdapter(lessonsAdapter);
         subjectsAdapter=new HomeSubjectAdapter(id->Ui.go(this,R.id.subjectEditFragment,id));
         b.subjectsList.setLayoutManager(new LinearLayoutManager(requireContext(),LinearLayoutManager.HORIZONTAL,false));b.subjectsList.setAdapter(subjectsAdapter);
+        b.chatButton.setOnClickListener(v->Ui.go(this,R.id.chatFragment,0));
         b.allSubjects.setOnClickListener(v->Ui.go(this,R.id.subjectListFragment,0));
         vm.tasks.observe(getViewLifecycleOwner(),items->render());vm.subjects.observe(getViewLifecycleOwner(),items->render());vm.lessons.observe(getViewLifecycleOwner(),items->render());vm.profile.observe(getViewLifecycleOwner(),profile->render());
         vm.errors.observe(getViewLifecycleOwner(),event->{String error=event.take();if(error!=null)message(error);});

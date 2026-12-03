@@ -1,0 +1,14 @@
+<resources>
+    <string name="portal_entry_help">Портал Smart Zhetysu открывается в приложении. Если нужен вход, войдите на портале, откройте расписание занятий и нажмите «Получить таблицу». По другой HTTPS-ссылке можно загрузить только открытую таблицу.</string>
+    <string name="portal_open">Открыть</string>
+    <string name="portal_back">Назад</string>
+    <string name="portal_external">Открыть в браузере</string>
+    <string name="portal_capture">Получить таблицу</string>
+    <string name="portal_loading">Smart Zhetysu · student.zhetysu.edu.kz:8059 · Загрузка…</string>
+    <string name="portal_loaded">Smart Zhetysu · student.zhetysu.edu.kz:8059\nОткройте расписание и нажмите «Получить таблицу».</string>
+    <string name="portal_no_table">На этой странице не найдена таблица занятий. Войдите на портал и откройте расписание или скопируйте его из браузера.</string>
+    <string name="portal_use_external">Эта страница недоступна внутри приложения. Откройте её в браузере и скопируйте таблицу.</string>
+    <string name="portal_tls_error">Защищённое соединение не подтверждено. Не вводите пароль.</string>
+    <string name="portal_unavailable">Не удалось открыть портал. Попробуйте скопировать расписание из браузера.</string>
+    <string name="portal_no_browser">Нет браузера, который может открыть ссылку.</string>
+</resources>

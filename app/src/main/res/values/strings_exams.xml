@@ -1,0 +1,27 @@
+<resources>
+    <string name="exams_title">Емтихандар</string>
+    <string name="exam_next">Келесі емтиханға дейін</string>
+    <string name="exam_no_upcoming">Алдағы емтихан жоқ</string>
+    <string name="exam_empty">Емтихан кестесі әлі қосылмаған.</string>
+    <string name="exam_days">Күн</string>
+    <string name="exam_hours">Сағат</string>
+    <string name="exam_minutes">Минут</string>
+    <string name="exam_seconds">Секунд</string>
+    <string name="exam_time_zone">UTC+05:00</string>
+    <string name="exam_count_unit">%1$s: %2$s</string>
+    <string name="exam_dash">––</string>
+    <string name="exam_import_help">Кестені көшіріңіз. Күні, уақыты және пәні міндетті; аудиторияны да қосуға болады.</string>
+    <string name="exam_input_hint">Күні | Уақыт | Пән | Аудитория</string>
+    <string name="exam_paste">Буферден қою</string>
+    <string name="exam_preview">Алдын ала қарау</string>
+    <string name="exam_import">Кестеге қосу</string>
+    <string name="exam_count">Алдын ала қарау: %1$d емтихан</string>
+    <string name="exam_error_row">%1$d-жолдағы күнді, уақытты және пәнді тексеріңіз.</string>
+    <string name="exam_error_format">Кесте танылмады. Баған атауларын қосып көшіріңіз.</string>
+    <string name="exam_error_limit">Кесте тым үлкен. Бөліктерге бөліп қосыңыз.</string>
+    <string name="exam_error_capacity">Кестеде ең көбі 200 емтихан сақталады.</string>
+    <string name="exam_error_storage">Емтихан кестесін оқу мүмкін болмады. Бар деректер өзгертілмеді.</string>
+    <string name="exam_saved">Кесте сақталды.</string>
+    <string name="exam_remove">Кестеден өшіру</string>
+    <string name="exam_remove_confirm">«%1$s» емтиханын кестеден өшіру керек пе?</string>
+</resources>

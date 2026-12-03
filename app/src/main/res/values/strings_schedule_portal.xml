@@ -1,0 +1,14 @@
+<resources>
+    <string name="portal_entry_help">Smart Zhetysu порталы қолданбада ашылады. Кіру қажет болса, порталға кіріп, сабақ кестесін ашыңыз да, «Кестені алу» түймесін басыңыз. Басқа HTTPS-сілтемеден тек ашық кестені жүктеуге болады.</string>
+    <string name="portal_open">Ашу</string>
+    <string name="portal_back">Артқа</string>
+    <string name="portal_external">Браузерде ашу</string>
+    <string name="portal_capture">Кестені алу</string>
+    <string name="portal_loading">Smart Zhetysu · student.zhetysu.edu.kz:8059 · Жүктелуде…</string>
+    <string name="portal_loaded">Smart Zhetysu · student.zhetysu.edu.kz:8059\nКестені ашыңыз да, «Кестені алу» түймесін басыңыз.</string>
+    <string name="portal_no_table">Бұл бетте сабақ кестесі табылмады. Порталға кіріп, кестені ашыңыз немесе браузерден көшіріп қойыңыз.</string>
+    <string name="portal_use_external">Бұл бет қолданба ішінде қолжетімсіз. Браузерде ашып, кестені көшіріп қойыңыз.</string>
+    <string name="portal_tls_error">Қорғалған қосылым расталмады. Құпиясөзді енгізбеңіз.</string>
+    <string name="portal_unavailable">Портал ашылмады. Браузерден кестені көшіріп қойып көріңіз.</string>
+    <string name="portal_no_browser">Сілтемені ашатын браузер табылмады.</string>
+</resources>

@@ -32,6 +32,8 @@ public class ScheduleFragment extends BaseFragment {
     @Override public View onCreateView(@NonNull LayoutInflater inflater,ViewGroup container,Bundle state){b=FragmentScheduleBinding.inflate(inflater,container,false);return b.getRoot();}
     @Override public void onViewCreated(@NonNull View view,Bundle state){ super.onViewCreated(view,state);
         vm=new ViewModelProvider(this).get(StudyViewModel.class);
+        b.firstAlarmButton.setOnClickListener(v->Ui.go(this,R.id.firstLessonAlarmFragment,0));
+        b.examsButton.setOnClickListener(v->Ui.go(this,R.id.examsFragment,0));
         b.easyAdd.setOnClickListener(v->Ui.go(this,R.id.scheduleImportFragment,0));
         b.reminders.setOnClickListener(v->showReminders());
         String[] days=getResources().getStringArray(R.array.core_days);

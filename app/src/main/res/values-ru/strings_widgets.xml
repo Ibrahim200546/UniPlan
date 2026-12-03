@@ -1,0 +1,12 @@
+<resources>
+    <string name="widget_next_title">Следующая пара</string>
+    <string name="widget_next_description">Предмет, время и аудитория ближайшей пары</string>
+    <string name="widget_today_title">Расписание на сегодня</string>
+    <string name="widget_today_description">Пары на сегодня и переход к полному расписанию</string>
+    <string name="widget_loading">Загрузка расписания…</string>
+    <string name="widget_sign_in">Войдите в UniPlan</string>
+    <string name="widget_empty">В расписании нет пар</string>
+    <string name="widget_empty_today">Сегодня пар нет</string>
+    <string name="widget_unavailable">Расписание недоступно. Откройте UniPlan.</string>
+    <string name="widget_more">Ещё %1$d</string>
+</resources>

@@ -237,6 +237,37 @@ public class NavigationSmokeTest {
         assertTrue(noteChild() instanceof NoteEditorFragment);
     }
 
+    @Test public void quickAddExamsFromClipboardAndKeepOneCopyAcrossNavigation() {
+        android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                activity().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("exam fixture",
+                "| № | Күні | Уақыт | Пән | Аудитория |\n"
+                        + "| -- | -- | -- | -- | -- |\n"
+                        + "| 1 | 15.12.2090 | 09:00 | Тест пәні | 905 |"));
+        selectTab(R.id.scheduleFragment);
+        view(R.id.examsButton).performClick();
+        drain();
+        assertEquals(R.id.examsFragment, nav().getCurrentDestination().getId());
+        for (int repeat = 0; repeat < 2; repeat++) {
+            view(R.id.examEasyAdd).performClick();
+            view(R.id.examPaste).performClick();
+            drain();
+            assertEquals(View.VISIBLE, view(R.id.examSave).getVisibility());
+            view(R.id.examSave).performClick();
+            drain();
+            assertEquals("Тест пәні", ((TextView) view(R.id.examNextTitle)).getText().toString());
+            assertEquals(1, ((android.widget.LinearLayout) view(R.id.examRows)).getChildCount());
+            assertEquals(4, ((android.widget.LinearLayout) view(R.id.examRings)).getChildCount());
+            assertTrue(nav().navigateUp());
+            drain();
+            assertEquals(R.id.scheduleFragment, nav().getCurrentDestination().getId());
+            view(R.id.examsButton).performClick();
+            drain();
+        }
+        assertEquals("Тест пәні", ((TextView) view(R.id.examNextTitle)).getText().toString());
+        assertEquals(1, ((android.widget.LinearLayout) view(R.id.examRows)).getChildCount());
+    }
+
     private MainActivity activity() { return controller.get(); }
     private NavHostFragment host() { return (NavHostFragment) activity().getSupportFragmentManager().findFragmentById(R.id.navHost); }
     private NavController nav() { return host().getNavController(); }
