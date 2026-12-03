@@ -109,7 +109,7 @@ public final class SchedulePortalDialog extends DialogFragment {
             if (Build.VERSION.SDK_INT >= 26) {
                 web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             }
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 30) {
                 web.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
             }
             configure(web);
