@@ -7,6 +7,7 @@ import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.annotation.RequiresApi;
@@ -26,6 +27,9 @@ import kz.uniplan.app.util.AppearancePalette;
 /** Builds launcher-safe RemoteViews. The renderer has no account or database access. */
 final class ScheduleWidgetViews {
     private static final int WIDE_MIN_WIDTH = 250;
+    private static final int MIN_NEXT_WIDTH = 164;
+    private static final int COMPACT_HOST_HEIGHT = 80;
+    private static final int SHORT_LINE_HEIGHT = 90;
     private static final int MIN_TODAY_WIDTH = 220;
     private static final int STANDARD_TODAY_HEIGHT = 135;
     private static final int MIN_WIDGET_HEIGHT = 110;
@@ -55,12 +59,33 @@ final class ScheduleWidgetViews {
 
     static RemoteViews next(Context context, AppearancePalette palette, boolean night, PendingIntent open,
                             WidgetSchedule.Snapshot snapshot, int status) {
+        return next(context, palette, night, open, snapshot, status, STANDARD_TODAY_HEIGHT);
+    }
+
+    static RemoteViews nextForOptions(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                      WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
+        return sizedViews(options, MIN_NEXT_WIDTH,
+                (width, height) -> next(context, palette, night, open, snapshot, status, height));
+    }
+
+    private static RemoteViews next(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                    WidgetSchedule.Snapshot snapshot, int status, int heightDp) {
         Colors colors = Colors.from(palette, Build.VERSION.SDK_INT >= 31, night);
         RemoteViews view = card(context, colors, night, open, R.layout.widget_next_lesson, R.string.widget_next_title);
         WidgetSchedule.Card lesson = snapshot == null ? null : snapshot.next();
+        fitShortHost(context, view, heightDp, 11);
+        boolean veryShort = heightDp < SHORT_LINE_HEIGHT;
+        int gap = dp(context, veryShort ? 2 : 8);
+        view.setViewPadding(R.id.widget_primary, 0, gap, 0, 0);
+        view.setViewPadding(R.id.widget_next_meta, 0, gap, 0, 0);
+        view.setTextViewTextSize(R.id.widget_primary, TypedValue.COMPLEX_UNIT_SP, veryShort ? 16 : 18);
+        int badgeHorizontal = dp(context, 7);
+        int badgeVertical = dp(context, veryShort ? 2 : 3);
+        view.setViewPadding(R.id.widget_time, badgeHorizontal, badgeVertical, badgeHorizontal, badgeVertical);
+        view.setViewPadding(R.id.widget_room, badgeHorizontal, badgeVertical, badgeHorizontal, badgeVertical);
         view.setTextColor(R.id.widget_primary, colors.ink());
         view.setInt(R.id.widget_primary, "setMaxLines",
-                context.getResources().getConfiguration().fontScale >= 1.30f ? 1 : 2);
+                heightDp < MIN_WIDGET_HEIGHT || context.getResources().getConfiguration().fontScale >= 1.30f ? 1 : 2);
         view.setTextColor(R.id.widget_date, colors.muted());
         view.setTextColor(R.id.widget_room, colors.onPill());
         paint(view, R.id.widget_room, colors.pill(), night ? R.drawable.widget_time_night : R.drawable.widget_time_day);
@@ -85,33 +110,41 @@ final class ScheduleWidgetViews {
 
     static RemoteViews todayForOptions(Context context, AppearancePalette palette, boolean night, PendingIntent open,
                                        WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
+        return sizedViews(options, MIN_TODAY_WIDTH,
+                (width, height) -> today(context, palette, night, open, snapshot, status,
+                        wide(width) || (height < MIN_WIDGET_HEIGHT && width >= MIN_TODAY_WIDTH), height));
+    }
+
+    private interface WidgetRenderer {
+        RemoteViews render(int widthDp, int heightDp);
+    }
+
+    private static RemoteViews sizedViews(Bundle options, int defaultWidth, WidgetRenderer renderer) {
         if (Build.VERSION.SDK_INT >= 31) {
-            RemoteViews exact = exactToday(context, palette, night, open, snapshot, status, options);
+            RemoteViews exact = exactViews(options, renderer);
             if (exact != null) return exact;
         }
         // Legacy launchers publish portrait/landscape bounds rather than exact sizes.
-        int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, MIN_TODAY_WIDTH);
-        int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, STANDARD_TODAY_HEIGHT);
+        int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, defaultWidth);
+        int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, COMPACT_HOST_HEIGHT);
         int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth);
         int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight);
-        RemoteViews portrait = today(context, palette, night, open, snapshot, status, wide(minWidth), maxHeight);
+        RemoteViews portrait = renderer.render(minWidth, maxHeight);
         if (maxWidth == minWidth && maxHeight == minHeight) return portrait;
-        RemoteViews landscape = today(context, palette, night, open, snapshot, status, wide(maxWidth), minHeight);
+        RemoteViews landscape = renderer.render(maxWidth, minHeight);
         return new RemoteViews(landscape, portrait);
     }
 
     @RequiresApi(31)
     @SuppressWarnings("deprecation")
-    private static RemoteViews exactToday(Context context, AppearancePalette palette, boolean night, PendingIntent open,
-                                          WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
+    private static RemoteViews exactViews(Bundle options, WidgetRenderer renderer) {
         List<SizeF> sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
         if (sizes == null || sizes.isEmpty() || sizes.size() > 8) return null;
         Map<SizeF, RemoteViews> variants = new LinkedHashMap<>();
         for (SizeF size : sizes) {
             if (size == null || !Float.isFinite(size.getWidth()) || !Float.isFinite(size.getHeight())
                     || size.getWidth() <= 0 || size.getHeight() <= 0) continue;
-            variants.put(size, today(context, palette, night, open, snapshot, status,
-                    wide(Math.round(size.getWidth())), Math.round(size.getHeight())));
+            variants.put(size, renderer.render(Math.round(size.getWidth()), Math.round(size.getHeight())));
         }
         return variants.isEmpty() ? null : new RemoteViews(variants);
     }
@@ -121,6 +154,7 @@ final class ScheduleWidgetViews {
         Colors colors = Colors.from(palette, Build.VERSION.SDK_INT >= 31, night);
         RemoteViews view = card(context, colors, night, open,
                 wide ? R.layout.widget_today_schedule_wide : R.layout.widget_today_schedule, R.string.widget_today_title);
+        fitShortHost(context, view, heightDp, 9);
         List<WidgetSchedule.Card> lessons = snapshot == null ? Collections.emptyList() : snapshot.today();
         float fontScale = context.getResources().getConfiguration().fontScale;
         boolean multiLine = heightDp >= 160 && fontScale < 1.3f;
@@ -150,6 +184,17 @@ final class ScheduleWidgetViews {
         view.setTextColor(R.id.widget_more, colors.title());
         view.setTextViewText(R.id.widget_more, hidden == 0 ? "" : context.getString(R.string.widget_more, hidden));
         return view;
+    }
+
+    private static void fitShortHost(Context context, RemoteViews view, int heightDp, int paddingDp) {
+        // Keep the card style; tighten only vertical padding on one-row launchers.
+        int horizontal = dp(context, paddingDp);
+        int vertical = dp(context, heightDp < SHORT_LINE_HEIGHT ? 2 : heightDp < MIN_WIDGET_HEIGHT ? 5 : paddingDp);
+        view.setViewPadding(R.id.widget_container, horizontal, vertical, horizontal, vertical);
+    }
+
+    private static int dp(Context context, int dp) {
+        return Math.round(dp * context.getResources().getDisplayMetrics().density);
     }
 
     static int visibleRows(boolean wide, int heightDp, float fontScale) {

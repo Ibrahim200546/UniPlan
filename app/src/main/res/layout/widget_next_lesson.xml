@@ -42,7 +42,7 @@
             android:layout_height="wrap_content"
             android:textSize="18sp"
             android:maxLines="2"
-            android:layout_marginTop="8dp"
+            android:paddingTop="8dp"
             android:text="@string/widget_loading" />
         <LinearLayout
             android:id="@+id/widget_next_meta"
@@ -50,7 +50,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginTop="8dp"
+            android:paddingTop="8dp"
             android:visibility="gone">
             <TextView
                 style="@style/UniPlanWidget.Text.Time"
