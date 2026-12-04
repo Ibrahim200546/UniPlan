@@ -1,4 +1,8 @@
 <resources>
-    <color name="widget_text">#E3FFF4</color>
-    <color name="widget_accent">#91DCC4</color>
+    <color name="widget_surface">#253F38</color>
+    <color name="widget_accent">#D3EEE6</color>
+    <color name="widget_pill">#33554A</color>
+    <color name="widget_on_pill">#BDECE0</color>
+    <color name="widget_text">#EDF5F2</color>
+    <color name="widget_muted">#BCD3CB</color>
 </resources>

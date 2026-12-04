@@ -9,4 +9,7 @@
     <string name="widget_empty_today">Бүгін сабақ жоқ</string>
     <string name="widget_unavailable">Кесте қолжетімсіз. UniPlan қолданбасын ашыңыз.</string>
     <string name="widget_more">Тағы %1$d</string>
+    <string name="widget_column_time">Уақыт</string>
+    <string name="widget_column_subject">Пән</string>
+    <string name="widget_column_room">Ауд.</string>
 </resources>

@@ -9,4 +9,7 @@
     <string name="widget_empty_today">Сегодня пар нет</string>
     <string name="widget_unavailable">Расписание недоступно. Откройте UniPlan.</string>
     <string name="widget_more">Ещё %1$d</string>
+    <string name="widget_column_time">Время</string>
+    <string name="widget_column_subject">Предмет</string>
+    <string name="widget_column_room">Ауд.</string>
 </resources>
