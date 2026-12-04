@@ -105,7 +105,7 @@ final class ScheduleWidgetViews {
                                        WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
         return sizedViews(options, MIN_TODAY_WIDTH,
                 (width, height) -> today(context, palette, night, open, snapshot, status,
-                        wide(width) || (height < SHORT_LINE_HEIGHT && width >= MIN_TODAY_WIDTH), height));
+                        wide(width) || (height < MIN_WIDGET_HEIGHT && width >= MIN_TODAY_WIDTH), height));
     }
 
     private interface WidgetRenderer {
