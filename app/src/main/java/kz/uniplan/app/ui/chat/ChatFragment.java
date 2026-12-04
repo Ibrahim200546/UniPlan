@@ -196,6 +196,7 @@ public final class ChatFragment extends Fragment {
                 JSONObject item=rows.getJSONObject(i);
                 String id=item.getString("id");
                 String name=item.isNull("name") ? getString(R.string.chat_removed) : item.getString("name");
+                if (i > 0) list.addView(lobby.divider());
                 list.addView(lobby.room(name, () -> open(id,name)));
             }
         });

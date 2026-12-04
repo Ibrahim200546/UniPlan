@@ -53,7 +53,10 @@ final class ChatLobby {
         TextView subtitle = label(context.getString(R.string.chat_lobby_subtitle), 14, muted, false);
         header.addView(subtitle, block(4));
         header.addView(action(R.drawable.ic_chat_search, R.string.chat_lobby_search, true, search), block(16));
-        header.addView(action(R.drawable.ic_add, R.string.chat_create_group, false, group), block(8));
+        LinearLayout.LayoutParams secondary = block(8);
+        secondary.width = -2;
+        secondary.gravity = Gravity.START;
+        header.addView(action(R.drawable.ic_add, R.string.chat_create_group, false, group), secondary);
 
         LinearLayout.LayoutParams headerLayout = block(0);
         headerLayout.bottomMargin = dp(18);
@@ -86,7 +89,7 @@ final class ChatLobby {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(68));
         row.setPadding(dp(12), dp(10), dp(12), dp(10));
-        row.setBackground(ChatBubble.ripple(context, softSurface(), ink, 20));
+        row.setBackground(ChatBubble.ripple(context, surface, ink, 14));
         row.setFocusable(true);
         row.setOnClickListener(v -> open.run());
         row.setContentDescription(name);
@@ -100,9 +103,9 @@ final class ChatLobby {
 
         TextView avatar = label(initial(name), 18, onPrimaryContainer, true);
         avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(ChatBubble.shape(context, primaryContainer, 15));
+        avatar.setBackground(ChatBubble.shape(context, primaryContainer, 23));
         avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        row.addView(avatar, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        row.addView(avatar, new LinearLayout.LayoutParams(dp(46), dp(46)));
         TextView title = label(name, 16, ink, true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -112,10 +115,19 @@ final class ChatLobby {
         titleLayout.setMarginEnd(dp(10));
         row.addView(title, titleLayout);
         row.addView(icon(R.drawable.ic_chat_chevron, muted), new LinearLayout.LayoutParams(dp(24), dp(24)));
-        LinearLayout.LayoutParams params = block(0);
-        params.bottomMargin = dp(8);
-        row.setLayoutParams(params);
+        row.setLayoutParams(block(0));
         return row;
+    }
+
+    View divider() {
+        View separator = new View(context);
+        separator.setBackgroundColor(MaterialColors.layer(surface, ink, .13f));
+        separator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(1));
+        params.setMarginStart(dp(70));
+        params.setMarginEnd(dp(12));
+        separator.setLayoutParams(params);
+        return separator;
     }
 
     private String initial(String name) {
