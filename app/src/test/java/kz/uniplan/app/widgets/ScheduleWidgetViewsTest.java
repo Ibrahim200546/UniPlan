@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -47,6 +49,51 @@ public class ScheduleWidgetViewsTest {
         assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, inner.getLayoutParams().height);
         assertTrue(inner.getHeight() < widget.getHeight());
         assertTrue(widget.findViewById(R.id.widget_next_meta).getBottom() <= inner.getHeight());
+    }
+
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void shortLauncherReservationKeepsNextAndTodayUsable() {
+        for (int height : new int[]{80, 96}) {
+            Bundle options = new Bundle();
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height);
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 164);
+            View next = ScheduleWidgetViews.nextForOptions(context, palette, false, open(), snapshot(), 0, options)
+                    .apply(context, new FrameLayout(context));
+            measure(next, 164, height);
+            assertEquals(1, ((TextView) next.findViewById(R.id.widget_primary)).getMaxLines());
+            assertEquals("08:30", text(next, R.id.widget_time));
+            assertEquals("315Б", text(next, R.id.widget_room));
+            assertTextFits(next, R.id.widget_primary);
+            assertTextFits(next, R.id.widget_time);
+            assertTextFits(next, R.id.widget_room);
+            assertTrue(next.findViewById(R.id.widget_next_meta).getBottom()
+                    + next.findViewById(R.id.widget_container).getPaddingBottom() <= next.getHeight());
+
+            for (int width : new int[]{220, 272}) {
+                options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width);
+                View today = ScheduleWidgetViews.todayForOptions(context, palette, false, open(), snapshot(), 0, options)
+                        .apply(context, new FrameLayout(context));
+                measure(today, width, height);
+                assertEquals(1, rows(today).getChildCount());
+                assertEquals("08:30", text(rows(today).getChildAt(0), R.id.widget_row_time));
+                assertEquals("315Б", text(rows(today).getChildAt(0), R.id.widget_row_room));
+                assertEquals("Ещё 4", text(today, R.id.widget_more));
+                assertTextFits(rows(today).getChildAt(0), R.id.widget_row_time);
+                assertTextFits(rows(today).getChildAt(0), R.id.widget_row_room);
+                assertTextFits(today, R.id.widget_more);
+                assertTrue(today.findViewById(R.id.widget_more).getBottom()
+                        + today.findViewById(R.id.widget_container).getPaddingBottom() <= today.getHeight());
+            }
+        }
+    }
+
+    private static void assertTextFits(View root, int id) {
+        TextView label = root.findViewById(id);
+        assertTrue(label.getLayout() != null);
+        int needed = label.getLayout().getHeight() + label.getCompoundPaddingTop() + label.getCompoundPaddingBottom();
+        assertTrue(label.getResources().getResourceEntryName(id) + " in host " + root.getWidth() + "×"
+                + root.getHeight() + " takes " + label.getHeight() + "px, needs " + needed + "px",
+                needed <= label.getHeight());
     }
 
     @Test public void compactTableShowsRoomUnderSubjectAndCountsHiddenLessons() {
