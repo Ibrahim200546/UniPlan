@@ -21,6 +21,24 @@ public final class MainActivity extends BaseActivity {
     private NavController nav;
     private NavHostFragment host;
     private boolean redirected;
+    private AuthRepository.Session pendingPushPermission;
+    private final androidx.activity.result.ActivityResultLauncher<String> chatPushPermission =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
+                AuthRepository.Session expected=pendingPushPermission;
+                pendingPushPermission=null;
+                if(granted && expected!=null) UniPlanApp.get(this).chatPush().enable(expected);
+            });
+
+    public void requestChatNotifications() {
+        UniPlanApp app=UniPlanApp.get(this);
+        AuthRepository.Session expected=app.auth().current();
+        if(expected==null || !app.chatPush().available()) return;
+        if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                !=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingPushPermission=expected;
+            chatPushPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+        } else app.chatPush().enable(expected);
+    }
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         UniPlanApp app=UniPlanApp.get(this);
@@ -45,6 +63,13 @@ public final class MainActivity extends BaseActivity {
         });
         app.auth().session().observe(this,current->{ if(current!=session) redirect(); });
         if(state==null&&getIntent().getBooleanExtra("openSchedule",false))binding.bottomNav.setSelectedItemId(R.id.scheduleFragment);
+        String pushEndpoint=getIntent().getStringExtra(kz.uniplan.app.push.ChatPush.OPEN_ENDPOINT);
+        getIntent().removeExtra(kz.uniplan.app.push.ChatPush.OPEN_ENDPOINT);
+        if(state==null && app.chatPush().canOpen(pushEndpoint)) nav.navigate(R.id.chatFragment);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if(!redirected) UniPlanApp.get(this).chatPush().foreground();
     }
     private void redirect() {
         if(redirected) return; redirected=true;

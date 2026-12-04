@@ -30,6 +30,7 @@ public final class SupabaseAuthRepository implements AuthRepository {
     private final MutableLiveData<Boolean> recoveryState = new MutableLiveData<>(false);
     private volatile Session current;
     private JSONObject tokens;
+    private volatile java.util.function.BiFunction<Session, String, Runnable> signOutCleanup;
     private long epoch;
     private boolean recovery;
 
@@ -228,10 +229,21 @@ public final class SupabaseAuthRepository implements AuthRepository {
         long cleared=epoch;
         main.post(() -> { synchronized(lock) { if(epoch==cleared) { recoveryState.setValue(false); state.setValue(null); } } });
     }
+    /** Capture local cleanup immediately; run optional remote cleanup off the main thread before logout. */
+    public void setSignOutCleanup(java.util.function.BiFunction<Session, String, Runnable> cleanup) { signOutCleanup=cleanup; }
+
     @Override public void signOut() {
         final String previous;
-        synchronized(lock) { previous=tokens==null?null:tokens.optString("access_token",null); clearLocal(); }
+        final Session previousSession;
+        synchronized(lock) { previous=tokens==null?null:tokens.optString("access_token",null); previousSession=current; clearLocal(); }
+        java.util.function.BiFunction<Session, String, Runnable> cleanup=signOutCleanup;
+        Runnable captured=null;
+        try { if(cleanup!=null) captured=cleanup.apply(previousSession,previous); }
+        catch(RuntimeException ignored) { /* Local identity was already cleared. */ }
+        Runnable beforeLogout=captured;
         if(previous!=null) worker.execute(() -> {
+            try { if(beforeLogout!=null) beforeLogout.run(); }
+            catch(RuntimeException ignored) { /* Always attempt Auth logout even if optional cleanup fails. */ }
             try { http.request("POST","/auth/v1/logout?scope=local",null,previous); }
             catch(IOException ignored) { /* Offline logout clears this installation immediately. */ }
         });

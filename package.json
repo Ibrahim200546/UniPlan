@@ -3,7 +3,7 @@
   "version": "1.2.0",
   "private": true,
   "scripts": {
-    "test": "node --test scripts/test-migrations.mjs"
+    "test": "node --test scripts/test-migrations.mjs scripts/test-chat-push-worker.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",

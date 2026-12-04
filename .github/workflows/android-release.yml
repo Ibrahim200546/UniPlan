@@ -30,6 +30,10 @@ jobs:
     env:
       SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://rrhuqwaytpeerirbnhlc.supabase.co' }}
       SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_PLJY8arOylY074jvUZmyMw_2HFvo0RL' }}
+      UNIPLAN_FCM_APP_ID: ${{ vars.UNIPLAN_FCM_APP_ID }}
+      UNIPLAN_FCM_API_KEY: ${{ vars.UNIPLAN_FCM_API_KEY }}
+      UNIPLAN_FCM_SENDER_ID: ${{ vars.UNIPLAN_FCM_SENDER_ID }}
+      UNIPLAN_FCM_PROJECT_ID: ${{ vars.UNIPLAN_FCM_PROJECT_ID }}
     steps:
       - name: Check out the exact commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

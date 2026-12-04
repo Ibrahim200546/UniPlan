@@ -7,11 +7,12 @@ import { PGlite } from '@electric-sql/pglite';
 test('migration enforces owner isolation, grants, payload limits and stale-write rejection', async () => {
   const db = new PGlite();
   try {
-    await db.exec(`create role anon; create role authenticated;
+    await db.exec(`create role anon; create role authenticated; create role service_role;
       create schema auth; create table auth.users(id uuid primary key);
+      create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users,not_after timestamptz);
       create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-      grant usage on schema auth,public to anon,authenticated;
+      grant usage on schema auth,public to anon,authenticated,service_role;
       grant execute on function auth.uid() to anon,authenticated;`);
     for (const file of (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()) {
       if (file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
@@ -52,11 +53,12 @@ test('chat private directory, stable direct IDs and group membership are enforce
   const db=new PGlite();
   const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222', c='33333333-3333-4333-8333-333333333333';
   try {
-    await db.exec(`create role anon; create role authenticated;
+    await db.exec(`create role anon; create role authenticated; create role service_role;
       create schema auth; create table auth.users(id uuid primary key);
+      create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users,not_after timestamptz);
       create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-      grant usage on schema auth,public to anon,authenticated;`);
+      grant usage on schema auth,public to anon,authenticated,service_role;`);
     for(const file of (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()) {
       if(file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
     }
@@ -134,5 +136,128 @@ test('chat private directory, stable direct IDs and group membership are enforce
     assert.deepEqual((await chat('search',{query:aid})).results,[]);
     assert.equal((await chat('messages',{id:dm})).messages[0].mine,true);
     await assert.rejects(()=>chat('send',{id:dm,text:'x'.repeat(2001)}),/Invalid message/);
+  } finally { await db.close(); }
+});
+
+test('push queue excludes senders and outsiders, rechecks permissions and binds tokens to active sessions', async () => {
+  const db = new PGlite();
+  const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222', c='33333333-3333-4333-8333-333333333333';
+  const sa='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sb='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', sc='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const install='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const tokenFor = uid => 'synthetic-fcm-token-' + uid;
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role;
+      create schema auth; create table auth.users(id uuid primary key);
+      create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users,not_after timestamptz);
+      create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth,public to anon,authenticated,service_role;
+      grant execute on function auth.uid() to anon,authenticated;`);
+    for (const file of (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()) {
+      if (file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
+    }
+    await db.query('insert into auth.users values ($1),($2),($3)',[a,b,c]);
+    await db.query('insert into auth.sessions values ($1,$2,null),($3,$4,null),($5,$6,null)',[sa,a,sb,b,sc,c]);
+    const role = async (r) => {
+      await db.exec('reset role;' + (r ? ' set role '+r : ''));
+    };
+    const user = async (uid, session, anonymous=false) => {
+      await role('authenticated');
+      await db.query("select set_config('request.jwt.claim.sub',$1,false), set_config('request.jwt.claims',$2,false)",
+        [uid,JSON.stringify({sub:uid,session_id:session,is_anonymous:anonymous})]);
+    };
+    const chat = async (op,input={}) => (await db.query('select public.uniplan_chat($1,$2::jsonb) result',
+      [op,JSON.stringify(input)])).rows[0].result;
+    const register = async (uid) => (await chat('push_register',{installationId:install,token:tokenFor(uid)})).endpointId;
+    const claim = async () => (await db.query('select * from public.uniplan_push_claim()')).rows;
+    const payload = async j => (await db.query('select * from public.uniplan_push_payload($1,$2)',[j.id,j.lease_id])).rows;
+    const settle = async (j,result,seconds=0) => db.query('select public.uniplan_push_settle($1,$2,$3,$4)',
+      [j.id,j.lease_id,result,seconds]);
+    await role('anon');
+    await assert.rejects(()=>claim(),{code:'42501'});
+    await assert.rejects(()=>register(a),{code:'42501'});
+    await user(a,sb);
+    await assert.rejects(()=>register(a),{code:'42501'});
+    await user(a,sa,true);
+    await assert.rejects(()=>register(a),{code:'42501'});
+    await user(a,sa);
+    await assert.rejects(()=>claim(),{code:'42501'});
+    await assert.rejects(()=>db.query('select * from uniplan_chat_private.push_devices'),{code:'42501'});
+    await assert.rejects(()=>chat('push_register',{installationId:install,token:'invalid'}),{code:'22023'});
+    const endpointA = await register(a);
+    assert.equal(await register(a),endpointA);
+    await chat('profile',{name:'Sender',listed:true});
+    const room=(await chat('group',{name:'Members only',listed:true})).id;
+    await user(b,sb);
+    const endpointB = await register(b);
+    await chat('profile',{name:'Member',listed:true});
+    const publicB = (await chat('list')).profile.id;
+    await chat('join',{id:room});
+    await user(c,sc);
+    await register(c);
+    await chat('profile',{name:'Outsider',listed:true});
+    await user(a,sa);
+    await chat('send',{id:room,text:'private content'});
+    await role('service_role');
+    await assert.rejects(()=>db.query('select * from uniplan_chat_private.push_devices'),{code:'42501'});
+    const [first] = await claim();
+    assert.ok(first);
+    assert.deepEqual(await claim(),[]); // lease blocks concurrent claim
+    assert.deepEqual(await payload(first),[{token:tokenFor(b),endpoint_id:endpointB}]);
+    assert.deepEqual(await payload({...first,lease_id:sb}),[]);
+    await settle(first,'retry',180);
+    assert.deepEqual(await payload(first),[]);
+    assert.deepEqual(await claim(),[]);
+    await role();
+    const delayed=(await db.query('select available_at-current_timestamp > interval \'2 minutes\' as delayed from uniplan_chat_private.push_outbox')).rows[0];
+    assert.equal(delayed.delayed,true);
+    await db.query('update uniplan_chat_private.push_outbox set available_at=now() where id=$1',[first.id]);
+    await role('service_role');
+    const [second]=await claim();
+    assert.equal(second.id,first.id);
+    assert.notEqual(second.lease_id,first.lease_id);
+    await settle(first,'sent'); // a stale worker cannot delete a newer lease
+    assert.deepEqual(await payload(second),[{token:tokenFor(b),endpoint_id:endpointB}]);
+    await user(a,sa);
+    await chat('remove',{id:room,person:publicB});
+    await chat('invite',{id:room,person:publicB});
+    await role('service_role');
+    assert.deepEqual(await payload(second),[]); // rejoining cannot see earlier messages
+    await settle(second,'cancel');
+    await user(a,sa);
+    await chat('send',{id:room,text:'new message'});
+    await role('service_role');
+    const [oldJob]=await claim();
+    await user(b,sb);
+    const endpointNew = (await chat('push_register',{installationId:install,token:tokenFor(b)+'-rotated'})).endpointId;
+    assert.notEqual(endpointNew,endpointB);
+    await role('service_role');
+    assert.deepEqual(await payload(oldJob),[]);
+    await settle(oldJob,'unregistered'); // cannot revoke the refreshed endpoint
+    await user(a,sa);
+    await chat('send',{id:room,text:'message before token revoked'});
+    await role('service_role');
+    const [newJob]=await claim();
+    assert.equal((await payload(newJob))[0].endpoint_id,endpointNew);
+    await settle(newJob,'unregistered');
+    await user(a,sa);
+    await chat('send',{id:room,text:'no active endpoint'});
+    await role('service_role');
+    assert.deepEqual(await claim(),[]);
+    await user(b,sb);
+    const registeredAgain=await register(b);
+    assert.notEqual(registeredAgain,endpointNew);
+    await user(a,sa);
+    await chat('send',{id:room,text:'message before session revoked'});
+    await role('service_role');
+    const [sessionJob]=await claim();
+    await role();
+    await db.query('delete from auth.sessions where id=$1',[sb]);
+    await role('service_role');
+    assert.deepEqual(await payload(sessionJob),[]);
+    await user(b,sb);
+    await assert.rejects(()=>register(b),{code:'42501'});
+    await user(a,sa);
+    assert.deepEqual(await chat('push_unregister',{installationId:install}),{ok:true});
   } finally { await db.close(); }
 });

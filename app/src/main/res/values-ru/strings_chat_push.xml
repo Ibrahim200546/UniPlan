@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_push_channel">Уведомления чата</string>
+    <string name="chat_push_received">Новое сообщение</string>
+    <string name="chat_push_enable">Включить уведомления чата</string>
+    <string name="chat_push_disable">Отключить уведомления чата</string>
+    <string name="chat_push_pending">Уведомления ещё не подключены · отменить</string>
+</resources>

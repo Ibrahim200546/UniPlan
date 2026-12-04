@@ -491,6 +491,7 @@ public final class ChatFragment extends Fragment {
                     });
                 });
             });
+            if (profile != null) kz.uniplan.app.push.ChatNotificationControl.addTo(ChatFragment.this, form);
             showPanel(Panel.PROFILE, form);
         }
 
