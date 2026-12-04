@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row_band"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="3dp"
+    android:background="@drawable/widget_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="5dp"
+    android:paddingEnd="5dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+    <TextView
+        style="@style/UniPlanWidget.Text.Time"
+        android:id="@+id/widget_row_time"
+        android:layout_width="43dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/widget_time"
+        android:gravity="center"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp" />
+    <TextView
+        style="@style/UniPlanWidget.Text.Subject"
+        android:id="@+id/widget_row_subject"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1" />
+    <FrameLayout
+        android:layout_width="54dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="2dp">
+        <TextView
+            style="@style/UniPlanWidget.Text.Time"
+            android:id="@+id/widget_row_room"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:maxWidth="54dp"
+            android:background="@drawable/widget_time"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

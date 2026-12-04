@@ -9,7 +9,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -172,18 +171,10 @@ public final class ScheduleWidgets {
         if (manager.getAppWidgetIds(nextComponent).length > 0) {
             manager.updateAppWidget(nextComponent, ScheduleWidgetViews.next(context, palette, night, open, snapshot, status));
         }
-        int[] todayIds = manager.getAppWidgetIds(todayComponent);
-        if (todayIds.length == 0) return;
-        if (Build.VERSION.SDK_INT >= 31) {
-            manager.updateAppWidget(todayIds, ScheduleWidgetViews.responsiveToday(context, palette, night, open, snapshot, status));
-        } else {
-            for (int id : todayIds) {
-                Bundle options = manager.getAppWidgetOptions(id);
-                int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220);
-                RemoteViews views = ScheduleWidgetViews.today(context, palette, night, open, snapshot, status,
-                        ScheduleWidgetViews.wide(width));
-                manager.updateAppWidget(id, views);
-            }
+        for (int id : manager.getAppWidgetIds(todayComponent)) {
+            Bundle options = manager.getAppWidgetOptions(id);
+            RemoteViews views = ScheduleWidgetViews.todayForOptions(context, palette, night, open, snapshot, status, options);
+            manager.updateAppWidget(id, views);
         }
     }
 

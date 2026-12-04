@@ -3,7 +3,9 @@ package kz.uniplan.app.widgets;
 import static org.junit.Assert.*;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Collections;
 import org.junit.Test;
 import kz.uniplan.app.data.local.entity.LessonEntity;
@@ -47,14 +49,13 @@ public class WidgetScheduleTest {
     }
 
     @Test public void capsRowsAndReportsRemainingCount() {
-        WidgetSchedule.Snapshot snapshot = WidgetSchedule.select(OWNER,
-                Arrays.asList(lesson(5, OWNER, 1, 1, 900), lesson(3, OWNER, 1, 1, 700),
-                        lesson(1, OWNER, 1, 1, 500), lesson(4, OWNER, 1, 1, 800),
-                        lesson(2, OWNER, 1, 1, 600)),
+        List<LessonEntity> lessons = new ArrayList<>();
+        for (int i = 11; i >= 0; i--) lessons.add(lesson(i + 1, OWNER, 1, 1, 480 + i * 30));
+        WidgetSchedule.Snapshot snapshot = WidgetSchedule.select(OWNER, lessons,
                 Collections.singletonList(subject(1, OWNER, "Course")), MONDAY);
-        assertEquals(3, snapshot.today().size());
+        assertEquals(10, snapshot.today().size());
         assertEquals(2, snapshot.remaining());
-        assertEquals(700, snapshot.today().get(2).minute());
+        assertEquals(750, snapshot.today().get(9).minute());
     }
 
     @Test public void skipsInvalidClockAndHandlesEmptySchedule() {
