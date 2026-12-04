@@ -168,8 +168,10 @@ public final class ScheduleWidgets {
                 == Configuration.UI_MODE_NIGHT_YES;
         boolean night = ScheduleWidgetViews.night(app.prefs().theme(), systemNight);
         AppearancePalette palette = app.prefs().appearance(night);
-        if (manager.getAppWidgetIds(nextComponent).length > 0) {
-            manager.updateAppWidget(nextComponent, ScheduleWidgetViews.next(context, palette, night, open, snapshot, status));
+        for (int id : manager.getAppWidgetIds(nextComponent)) {
+            Bundle options = manager.getAppWidgetOptions(id);
+            RemoteViews views = ScheduleWidgetViews.nextForOptions(context, palette, night, open, snapshot, status, options);
+            manager.updateAppWidget(id, views);
         }
         for (int id : manager.getAppWidgetIds(todayComponent)) {
             Bundle options = manager.getAppWidgetOptions(id);

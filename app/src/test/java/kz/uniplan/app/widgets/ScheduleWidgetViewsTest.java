@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -47,6 +49,33 @@ public class ScheduleWidgetViewsTest {
         assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, inner.getLayoutParams().height);
         assertTrue(inner.getHeight() < widget.getHeight());
         assertTrue(widget.findViewById(R.id.widget_next_meta).getBottom() <= inner.getHeight());
+    }
+
+    @Test public void shortLauncherReservationKeepsNextAndTodayUsable() {
+        Bundle options = new Bundle();
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 96);
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 164);
+        View next = ScheduleWidgetViews.nextForOptions(context, palette, false, open(), snapshot(), 0, options)
+                .apply(context, new FrameLayout(context));
+        measure(next, 164, 96);
+        assertEquals(1, ((TextView) next.findViewById(R.id.widget_primary)).getMaxLines());
+        assertEquals("08:30", text(next, R.id.widget_time));
+        assertEquals("315Б", text(next, R.id.widget_room));
+        assertTrue(next.findViewById(R.id.widget_next_meta).getBottom()
+                + next.findViewById(R.id.widget_container).getPaddingBottom() <= next.getHeight());
+
+        for (int width : new int[]{220, 272}) {
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width);
+            View today = ScheduleWidgetViews.todayForOptions(context, palette, false, open(), snapshot(), 0, options)
+                    .apply(context, new FrameLayout(context));
+            measure(today, width, 96);
+            assertEquals(1, rows(today).getChildCount());
+            assertEquals("08:30", text(rows(today).getChildAt(0), R.id.widget_row_time));
+            assertEquals("315Б", text(rows(today).getChildAt(0), R.id.widget_row_room));
+            assertEquals("Ещё 4", text(today, R.id.widget_more));
+            assertTrue(today.findViewById(R.id.widget_more).getBottom()
+                    + today.findViewById(R.id.widget_container).getPaddingBottom() <= today.getHeight());
+        }
     }
 
     @Test public void compactTableShowsRoomUnderSubjectAndCountsHiddenLessons() {

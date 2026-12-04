@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
 import kz.uniplan.app.UniPlanApp;
 
 public final class NextLessonWidget extends AppWidgetProvider {
@@ -16,6 +17,10 @@ public final class NextLessonWidget extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) { receiveRefresh(context); }
+
+    @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        receiveRefresh(context);
+    }
 
     @Override public void onDisabled(Context context) {
         ScheduleWidgets.initialize(UniPlanApp.get(context)).refresh(() -> {});
