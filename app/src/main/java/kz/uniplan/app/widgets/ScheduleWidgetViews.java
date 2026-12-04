@@ -27,7 +27,8 @@ import kz.uniplan.app.util.AppearancePalette;
 final class ScheduleWidgetViews {
     private static final int WIDE_MIN_WIDTH = 250;
     private static final int MIN_NEXT_WIDTH = 164;
-    private static final int COMPACT_HOST_HEIGHT = 96;
+    private static final int COMPACT_HOST_HEIGHT = 80;
+    private static final int SHORT_LINE_HEIGHT = 90;
     private static final int MIN_TODAY_WIDTH = 220;
     private static final int STANDARD_TODAY_HEIGHT = 135;
     private static final int MIN_WIDGET_HEIGHT = 110;
@@ -72,6 +73,9 @@ final class ScheduleWidgetViews {
         RemoteViews view = card(context, colors, night, open, R.layout.widget_next_lesson, R.string.widget_next_title);
         WidgetSchedule.Card lesson = snapshot == null ? null : snapshot.next();
         fitShortHost(context, view, heightDp, 11);
+        int gap = dp(context, heightDp < SHORT_LINE_HEIGHT ? 4 : 8);
+        view.setViewPadding(R.id.widget_primary, 0, gap, 0, 0);
+        view.setViewPadding(R.id.widget_next_meta, 0, gap, 0, 0);
         view.setTextColor(R.id.widget_primary, colors.ink());
         view.setInt(R.id.widget_primary, "setMaxLines",
                 heightDp < MIN_WIDGET_HEIGHT || context.getResources().getConfiguration().fontScale >= 1.30f ? 1 : 2);
@@ -100,7 +104,8 @@ final class ScheduleWidgetViews {
     static RemoteViews todayForOptions(Context context, AppearancePalette palette, boolean night, PendingIntent open,
                                        WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
         return sizedViews(options, MIN_TODAY_WIDTH,
-                (width, height) -> today(context, palette, night, open, snapshot, status, wide(width), height));
+                (width, height) -> today(context, palette, night, open, snapshot, status,
+                        wide(width) || (height < SHORT_LINE_HEIGHT && width >= MIN_TODAY_WIDTH), height));
     }
 
     private interface WidgetRenderer {
@@ -176,10 +181,13 @@ final class ScheduleWidgetViews {
 
     private static void fitShortHost(Context context, RemoteViews view, int heightDp, int paddingDp) {
         // Keep the card style; tighten only vertical padding on one-row launchers.
-        float density = context.getResources().getDisplayMetrics().density;
-        int horizontal = Math.round(paddingDp * density);
-        int vertical = Math.round((heightDp < MIN_WIDGET_HEIGHT ? 5 : paddingDp) * density);
+        int horizontal = dp(context, paddingDp);
+        int vertical = dp(context, heightDp < SHORT_LINE_HEIGHT ? 2 : heightDp < MIN_WIDGET_HEIGHT ? 5 : paddingDp);
         view.setViewPadding(R.id.widget_container, horizontal, vertical, horizontal, vertical);
+    }
+
+    private static int dp(Context context, int dp) {
+        return Math.round(dp * context.getResources().getDisplayMetrics().density);
     }
 
     static int visibleRows(boolean wide, int heightDp, float fontScale) {

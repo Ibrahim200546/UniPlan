@@ -52,30 +52,45 @@ public class ScheduleWidgetViewsTest {
     }
 
     @Test public void shortLauncherReservationKeepsNextAndTodayUsable() {
-        Bundle options = new Bundle();
-        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 96);
-        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 164);
-        View next = ScheduleWidgetViews.nextForOptions(context, palette, false, open(), snapshot(), 0, options)
-                .apply(context, new FrameLayout(context));
-        measure(next, 164, 96);
-        assertEquals(1, ((TextView) next.findViewById(R.id.widget_primary)).getMaxLines());
-        assertEquals("08:30", text(next, R.id.widget_time));
-        assertEquals("315Б", text(next, R.id.widget_room));
-        assertTrue(next.findViewById(R.id.widget_next_meta).getBottom()
-                + next.findViewById(R.id.widget_container).getPaddingBottom() <= next.getHeight());
-
-        for (int width : new int[]{220, 272}) {
-            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width);
-            View today = ScheduleWidgetViews.todayForOptions(context, palette, false, open(), snapshot(), 0, options)
+        for (int height : new int[]{80, 96}) {
+            Bundle options = new Bundle();
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height);
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 164);
+            View next = ScheduleWidgetViews.nextForOptions(context, palette, false, open(), snapshot(), 0, options)
                     .apply(context, new FrameLayout(context));
-            measure(today, width, 96);
-            assertEquals(1, rows(today).getChildCount());
-            assertEquals("08:30", text(rows(today).getChildAt(0), R.id.widget_row_time));
-            assertEquals("315Б", text(rows(today).getChildAt(0), R.id.widget_row_room));
-            assertEquals("Ещё 4", text(today, R.id.widget_more));
-            assertTrue(today.findViewById(R.id.widget_more).getBottom()
-                    + today.findViewById(R.id.widget_container).getPaddingBottom() <= today.getHeight());
+            measure(next, 164, height);
+            assertEquals(1, ((TextView) next.findViewById(R.id.widget_primary)).getMaxLines());
+            assertEquals("08:30", text(next, R.id.widget_time));
+            assertEquals("315Б", text(next, R.id.widget_room));
+            assertTextFits(next, R.id.widget_primary);
+            assertTextFits(next, R.id.widget_time);
+            assertTextFits(next, R.id.widget_room);
+            assertTrue(next.findViewById(R.id.widget_next_meta).getBottom()
+                    + next.findViewById(R.id.widget_container).getPaddingBottom() <= next.getHeight());
+
+            for (int width : new int[]{220, 272}) {
+                options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width);
+                View today = ScheduleWidgetViews.todayForOptions(context, palette, false, open(), snapshot(), 0, options)
+                        .apply(context, new FrameLayout(context));
+                measure(today, width, height);
+                assertEquals(1, rows(today).getChildCount());
+                assertEquals("08:30", text(rows(today).getChildAt(0), R.id.widget_row_time));
+                assertEquals("315Б", text(rows(today).getChildAt(0), R.id.widget_row_room));
+                assertEquals("Ещё 4", text(today, R.id.widget_more));
+                assertTextFits(rows(today).getChildAt(0), R.id.widget_row_time);
+                assertTextFits(rows(today).getChildAt(0), R.id.widget_row_room);
+                assertTextFits(today, R.id.widget_more);
+                assertTrue(today.findViewById(R.id.widget_more).getBottom()
+                        + today.findViewById(R.id.widget_container).getPaddingBottom() <= today.getHeight());
+            }
         }
+    }
+
+    private static void assertTextFits(View root, int id) {
+        TextView label = root.findViewById(id);
+        assertTrue(label.getLayout() != null);
+        assertTrue(label.getLayout().getHeight() + label.getCompoundPaddingTop()
+                + label.getCompoundPaddingBottom() <= label.getHeight());
     }
 
     @Test public void compactTableShowsRoomUnderSubjectAndCountsHiddenLessons() {
