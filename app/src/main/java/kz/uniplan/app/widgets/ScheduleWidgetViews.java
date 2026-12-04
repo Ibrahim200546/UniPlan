@@ -30,12 +30,13 @@ final class ScheduleWidgetViews {
     private static final int STANDARD_TODAY_HEIGHT = 135;
     private static final int MIN_WIDGET_HEIGHT = 110;
 
+    // Android already matches Unicode character classes and rejects that opt-in flag on some versions.
     private static final Pattern NUMBERED_ROOM = Pattern.compile(
-            "^(?:ауд(?:итория)?[.\\s]+)?(?:№\\s*)?([0-9]{1,6}(?:[/-][0-9]{1,4})?)(?:\\s*(-?\\p{L}))?(?=$|[\\s(\\[,:;–—])",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
+            "^(?:ауд(?:итория)?(?:[.]|[\\s\\p{Z}])+)?(?:№[\\s\\p{Z}]*)?([0-9]{1,6}(?:[/-][0-9]{1,4})?)(?:[\\s\\p{Z}]*(-?\\p{L}))?(?=$|[\\s\\p{Z}(\\[,:;–—])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BUILDING_ONLY = Pattern.compile(
-            "^\\s*(?:оқу\\s+ғимараты|корпус|здание|учебный\\s+корпус|building)\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
+            "^[\\s\\p{Z}]*(?:оқу[\\s\\p{Z}]+ғимараты|корпус|здание|учебный[\\s\\p{Z}]+корпус|building)(?![\\p{L}\\p{M}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private ScheduleWidgetViews() {}
 
