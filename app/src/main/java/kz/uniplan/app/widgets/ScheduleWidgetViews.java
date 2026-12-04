@@ -34,7 +34,7 @@ final class ScheduleWidgetViews {
             "^(?:ауд(?:итория)?[.\\s]+)?(?:№\\s*)?([0-9]{1,6}(?:[/-][0-9]{1,4})?)(?:\\s*(-?\\p{L}))?(?=$|[\\s(\\[,:;–—])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern BUILDING_ONLY = Pattern.compile(
-            "^\\s*\\(?\\s*(?:оқу\\s+ғимараты|корпус|здание|учебный\\s+корпус|building)\\b",
+            "^\\s*(?:оқу\\s+ғимараты|корпус|здание|учебный\\s+корпус|building)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private ScheduleWidgetViews() {}
@@ -216,7 +216,10 @@ final class ScheduleWidgetViews {
     static String shortRoom(String raw) {
         String label = raw == null ? "" : raw.trim();
         Matcher match = NUMBERED_ROOM.matcher(label);
-        if (!match.find() || BUILDING_ONLY.matcher(label.substring(match.end())).find()) return label;
+        if (!match.find()) return label;
+        // A leading building-only label (e.g. «№ 2 оқу ғимараты») has no room.
+        // Parenthesized building details after a real room are not part of its badge.
+        if (match.group(2) == null && BUILDING_ONLY.matcher(label.substring(match.end())).find()) return label;
         return match.group(1) + (match.group(2) == null ? "" : match.group(2));
     }
 }

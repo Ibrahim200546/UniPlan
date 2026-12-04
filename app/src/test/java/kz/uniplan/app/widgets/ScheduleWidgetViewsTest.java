@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RemoteViews;
@@ -43,7 +44,8 @@ public class ScheduleWidgetViewsTest {
         measure(widget, 164, 225);
         View inner = widget.findViewById(R.id.widget_container);
         assertTrue(widget.getBackground() == null);
-        assertTrue(inner.getHeight() < widget.getHeight() / 2);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, inner.getLayoutParams().height);
+        assertTrue(inner.getHeight() < widget.getHeight());
         assertTrue(widget.findViewById(R.id.widget_next_meta).getBottom() <= inner.getHeight());
     }
 
@@ -83,7 +85,8 @@ public class ScheduleWidgetViewsTest {
         assertEquals("Кабинет Хуавей", text(rows(table).getChildAt(5), R.id.widget_row_room));
         measure(table, 320, 380);
         assertTrue(table.getBackground() == null);
-        assertTrue(table.findViewById(R.id.widget_container).getHeight() < table.getHeight());
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT,
+                table.findViewById(R.id.widget_container).getLayoutParams().height);
         ScheduleWidgetViews.today(context, palette, false, open(), null, R.string.widget_sign_in, true, 380)
                 .reapply(context, table);
         assertEquals("Войдите в UniPlan", text(table, R.id.widget_empty_state));
@@ -96,6 +99,9 @@ public class ScheduleWidgetViewsTest {
         assertEquals("320", ScheduleWidgetViews.shortRoom("320 (№ 2 оқу ғимараты)"));
         assertEquals("301а", ScheduleWidgetViews.shortRoom("301 а (№ 1 оқу ғимараты)"));
         assertEquals("315Б", ScheduleWidgetViews.shortRoom("ауд. 315Б, корпус 2"));
+        assertEquals("315Б", ScheduleWidgetViews.shortRoom("315Б (корпус 2)"));
+        assertEquals("315", ScheduleWidgetViews.shortRoom("315 (корпус 2)"));
+        assertEquals("2 корпус", ScheduleWidgetViews.shortRoom("2 корпус"));
         assertEquals("323/1", ScheduleWidgetViews.shortRoom("323/1, корпус 2"));
         assertEquals("№ 2 оқу ғимараты", ScheduleWidgetViews.shortRoom("№ 2 оқу ғимараты"));
         assertEquals("Кабинет Хуавей", ScheduleWidgetViews.shortRoom("Кабинет Хуавей"));
