@@ -19,6 +19,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 @RunWith(RobolectricTestRunner.class)
 @org.robolectric.annotation.ConscryptMode(org.robolectric.annotation.ConscryptMode.Mode.OFF)
@@ -40,7 +41,9 @@ public final class ChatBubbleTest {
         assertEquals("08:06", ((TextView) own.getChildAt(1)).getText().toString());
     }
 
-    @Test public void longUnbrokenMessageWrapsAtNarrowWidthWithLargerText() {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void longUnbrokenMessageWrapsAtNarrowWidthWithLargerText() {
         Context context = themed(false);
         String message = "https://" + "long-url-fragment".repeat(60);
         FrameLayout row = (FrameLayout) ChatBubble.message(context, true, "", message, "23:59");
@@ -50,6 +53,7 @@ public final class ChatBubbleTest {
         measure(context, row, 280);
         assertTrue(bubble.getWidth() <= Math.round(row.getWidth() * .82f));
         assertTrue(content.getLineCount() > 1);
+        assertEquals(message.length(), content.getLayout().getLineEnd(content.getLineCount() - 1));
         assertEquals(message, content.getText().toString());
     }
 
