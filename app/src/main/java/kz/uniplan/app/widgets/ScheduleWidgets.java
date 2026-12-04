@@ -3,21 +3,19 @@ package kz.uniplan.app.widgets;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentCallbacks;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
 import android.widget.RemoteViews;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -28,6 +26,7 @@ import kz.uniplan.app.data.auth.AuthRepository;
 import kz.uniplan.app.data.local.AppDatabase;
 import kz.uniplan.app.data.local.dao.StudyDao;
 import kz.uniplan.app.ui.auth.AuthActivity;
+import kz.uniplan.app.util.AppearancePalette;
 
 public final class ScheduleWidgets {
     static final String BOUNDARY = "kz.uniplan.app.widget.SCHEDULE_BOUNDARY";
@@ -45,8 +44,11 @@ public final class ScheduleWidgets {
     private boolean observedIdentity;
     private AuthRepository.Session previous;
     // SharedPreferences weakly references the listener, so retain this field.
-    private final SharedPreferences.OnSharedPreferenceChangeListener languageListener =
-            (preferences, key) -> { if ("language".equals(key)) refresh(() -> {}); };
+    private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener = (preferences, key) -> {
+                if (key == null || "language".equals(key) || "theme".equals(key) || key.startsWith("appearance_")) {
+                    refresh(() -> {});
+                }
+            };
 
     /** Call once from the app's main thread after the repository is initialized. */
     public static ScheduleWidgets initialize(UniPlanApp app) {
@@ -72,7 +74,11 @@ public final class ScheduleWidgets {
         app.data().lessons().observeForever(ignored -> refresh(() -> {}));
         app.data().subjects().observeForever(ignored -> refresh(() -> {}));
         app.getSharedPreferences("device_settings", Context.MODE_PRIVATE)
-                .registerOnSharedPreferenceChangeListener(languageListener);
+                .registerOnSharedPreferenceChangeListener(settingsListener);
+        app.registerComponentCallbacks(new ComponentCallbacks() {
+            @Override public void onConfigurationChanged(Configuration config) { refresh(() -> {}); }
+            @Override public void onLowMemory() { }
+        });
     }
 
     void refresh(Runnable complete) {
@@ -159,51 +165,25 @@ public final class ScheduleWidgets {
                 new Intent(app, AuthActivity.class).putExtra("openSchedule", true)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        boolean systemNight = (app.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        boolean night = ScheduleWidgetViews.night(app.prefs().theme(), systemNight);
+        AppearancePalette palette = app.prefs().appearance(night);
         if (manager.getAppWidgetIds(nextComponent).length > 0) {
-            RemoteViews v = new RemoteViews(app.getPackageName(), R.layout.widget_next_lesson);
-            v.setTextViewText(R.id.widget_title, context.getString(R.string.widget_next_title));
-            v.setOnClickPendingIntent(R.id.widget_container, open);
-            WidgetSchedule.Card card = snapshot == null ? null : snapshot.next();
-            v.setTextViewText(R.id.widget_primary, card == null
-                    ? context.getString(status == 0 ? R.string.widget_empty : status) : card.subject());
-            if (card != null) {
-                ZonedDateTime start = Instant.ofEpochMilli(card.nextStart()).atZone(ZoneId.systemDefault());
-                String time = DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm",
-                        Locale.forLanguageTag(app.prefs().language())).format(start);
-                v.setTextViewText(R.id.widget_time, time);
-                v.setTextViewText(R.id.widget_room, card.room());
-            } else {
-                v.setTextViewText(R.id.widget_time, "");
-                v.setTextViewText(R.id.widget_room, "");
-            }
-            v.setViewVisibility(R.id.widget_time, card == null ? View.GONE : View.VISIBLE);
-            v.setViewVisibility(R.id.widget_room, card == null || card.room().isEmpty() ? View.GONE : View.VISIBLE);
-            manager.updateAppWidget(nextComponent, v);
+            manager.updateAppWidget(nextComponent, ScheduleWidgetViews.next(context, palette, night, open, snapshot, status));
         }
-        if (manager.getAppWidgetIds(todayComponent).length > 0) {
-            RemoteViews v = new RemoteViews(app.getPackageName(), R.layout.widget_today_schedule);
-            v.setTextViewText(R.id.widget_title, context.getString(R.string.widget_today_title));
-            v.setOnClickPendingIntent(R.id.widget_container, open);
-            int[] rows = {R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3};
-            List<WidgetSchedule.Card> today = snapshot == null ? Collections.emptyList() : snapshot.today();
-            for (int i = 0; i < rows.length; i++) {
-                boolean visible = i < today.size() || i == 0;
-                v.setViewVisibility(rows[i], visible ? View.VISIBLE : View.GONE);
-                if (i < today.size()) {
-                    WidgetSchedule.Card card = today.get(i);
-                    String time = String.format(Locale.ROOT, "%02d:%02d", card.minute() / 60, card.minute() % 60);
-                    String room = card.room().isEmpty() ? "" : " · " + card.room();
-                    v.setTextViewText(rows[i], time + "  " + card.subject() + room);
-                } else {
-                    v.setTextViewText(rows[i], i == 0
-                            ? context.getString(status == 0 ? R.string.widget_empty_today : status) : "");
-                }
+        int[] todayIds = manager.getAppWidgetIds(todayComponent);
+        if (todayIds.length == 0) return;
+        if (Build.VERSION.SDK_INT >= 31) {
+            manager.updateAppWidget(todayIds, ScheduleWidgetViews.responsiveToday(context, palette, night, open, snapshot, status));
+        } else {
+            for (int id : todayIds) {
+                Bundle options = manager.getAppWidgetOptions(id);
+                int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220);
+                RemoteViews views = ScheduleWidgetViews.today(context, palette, night, open, snapshot, status,
+                        ScheduleWidgetViews.wide(width));
+                manager.updateAppWidget(id, views);
             }
-            int remaining = snapshot == null ? 0 : snapshot.remaining();
-            v.setViewVisibility(R.id.widget_more, remaining == 0 ? View.GONE : View.VISIBLE);
-            v.setTextViewText(R.id.widget_more,
-                    remaining == 0 ? "" : context.getString(R.string.widget_more, remaining));
-            manager.updateAppWidget(todayComponent, v);
         }
     }
 

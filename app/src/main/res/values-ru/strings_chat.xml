@@ -48,4 +48,5 @@
     <string name="chat_members">Участники группы</string>
     <string name="chat_member_row">%1$s · %2$s</string>
     <string name="chat_study_group">Учебная группа (необязательно)</string>
+    <string name="chat_menu">Меню беседы</string>
 </resources>

@@ -1,0 +1,28 @@
+<resources>
+    <style name="UniPlanWidget.Text" parent="">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+    <style name="UniPlanWidget.Text.Title">
+        <item name="android:textColor">@color/widget_accent</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="UniPlanWidget.Text.Subject">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="UniPlanWidget.Text.Meta">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/widget_muted</item>
+    </style>
+    <style name="UniPlanWidget.Text.Time">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/widget_on_pill</item>
+    </style>
+</resources>
