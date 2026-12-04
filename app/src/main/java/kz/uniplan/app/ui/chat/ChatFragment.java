@@ -235,6 +235,7 @@ public final class ChatFragment extends Fragment {
         private JSONObject profile;
         private boolean profileLoaded, waitingSearch;
         private int queryRevision;
+        private View searchLoading;
 
         LobbyState() {
             header = lobby.header(this::toggleProfile, this::toggleGroup, this::reload);
@@ -349,6 +350,10 @@ public final class ChatFragment extends Fragment {
         }
 
         void onIdle() {
+            if (!busy && searchLoading != null) {
+                results.removeView(searchLoading);
+                searchLoading = null;
+            }
             if (waitingSearch && !busy && panel == Panel.NONE) submitSearch(false);
         }
 
@@ -359,10 +364,15 @@ public final class ChatFragment extends Fragment {
                 if (explicit) header.search.setError(getString(R.string.chat_query_short));
                 return;
             }
+            if (explicit) hideKeyboard();
             if (busy) { waitingSearch = true; return; }
             waitingSearch = false;
             final int revision = queryRevision;
-            request("search", args("query", query), true, response -> {
+            if (results.getChildCount() == 0) {
+                searchLoading = lobby.summary(R.string.chat_loading);
+                results.addView(searchLoading);
+            }
+            request("search", args("query", query), false, response -> {
                 if (revision != queryRevision) return; // Ignore results for text the user already replaced.
                 results.removeAllViews();
                 JSONArray rows = response.getJSONArray("results");
@@ -378,7 +388,6 @@ public final class ChatFragment extends Fragment {
                     results.addView(lobby.room(label, name, () -> selectSearchResult(id, name, group)));
                 }
             });
-            if (explicit) hideKeyboard();
         }
 
         private void selectSearchResult(String id, String name, boolean group) {
