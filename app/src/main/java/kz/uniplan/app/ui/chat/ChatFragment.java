@@ -3,16 +3,30 @@ package kz.uniplan.app.ui.chat;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.appcompat.widget.PopupMenu;
+import com.google.android.material.color.MaterialColors;
+import java.text.DateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.Date;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import org.json.JSONArray;
@@ -31,7 +45,7 @@ public final class ChatFragment extends Fragment {
     private AuthRepository auth;
     private AuthRepository.Session session;
     private ChatApi api;
-    private LinearLayout body, messages, composer;
+    private LinearLayout body, messages, composer, conversationHeader;
     private TextView status;
     private ScrollView scroller;
     private EditText compose;
@@ -55,20 +69,28 @@ public final class ChatFragment extends Fragment {
         worker=Executors.newSingleThreadExecutor();
         LinearLayout root=new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
+        conversationHeader = new LinearLayout(context);
+        conversationHeader.setOrientation(LinearLayout.VERTICAL);
+        conversationHeader.setVisibility(View.GONE);
+        root.addView(conversationHeader);
+
+        status = ChatBubble.text(context, "", 14, ink());
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setVisibility(View.GONE);
+        root.addView(status);
+
         scroller=new ScrollView(context);
         root.addView(scroller,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
         body=new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         int padding=Math.round(16*getResources().getDisplayMetrics().density);
         body.setPadding(padding,padding,padding,padding);
-        status=new TextView(context);
         scroller.setFillViewport(true);
         scroller.addView(body);
         composer=new LinearLayout(context);
         composer.setOrientation(LinearLayout.VERTICAL);
-        composer.setPadding(padding,0,padding,0);
         composer.setVisibility(View.GONE);
-        root.addView(composer);
+        root.addView(composer, new LinearLayout.LayoutParams(-1, -2));
         if(state!=null){room=state.getString("room");roomName=state.getString("roomName");}
         if(session!=null && auth.supportsCloud()) {
             if(room==null) home(); else open(room,roomName);
@@ -84,12 +106,17 @@ public final class ChatFragment extends Fragment {
     @Override public void onPause() { ui.removeCallbacks(refresh); super.onPause(); }
     @Override public void onDestroyView() {
         worker.shutdownNow();ui.removeCallbacksAndMessages(null);
-        body=null;status=null;messages=null;scroller=null;compose=null;composer=null;
+        body=null;status=null;messages=null;scroller=null;compose=null;composer=null;conversationHeader=null;
         busy=false;generation++;super.onDestroyView();
     }
     private void layout() {
         busy=false;generation++;
-        body.removeAllViews(); status.setText("");body.addView(status);
+        body.removeAllViews();
+        body.setPadding(dp(16), dp(16), dp(16), dp(16));
+        report(0);
+        conversationHeader.removeAllViews();
+        conversationHeader.setVisibility(View.GONE);
+        rendered = "";
         composer.removeAllViews();composer.setVisibility(View.GONE);compose=null;
         scroller.scrollTo(0,0);
     }
@@ -119,7 +146,7 @@ public final class ChatFragment extends Fragment {
     private void request(String op,JSONObject args,boolean indicate,Result result) {
         if(body==null || busy) return;
         busy=true;
-        if(indicate) status.setText(R.string.chat_loading);
+        if(indicate) report(R.string.chat_loading);
         final int epoch=generation;
         final ChatApi client=api;
         final AuthRepository.Session expected=session;
@@ -134,15 +161,15 @@ public final class ChatFragment extends Fragment {
                 busy=false;
                 if(problem!=null) {
                     if(problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).missingBackend)
-                        status.setText(R.string.chat_backend_missing);
+                        report(R.string.chat_backend_missing);
                     else if(problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).unavailable)
-                        status.setText(R.string.chat_unavailable);
-                    else status.setText(R.string.chat_error);
+                        report(R.string.chat_unavailable);
+                    else report(R.string.chat_error);
                     return;
                 }
-                status.setText("");
+                report(0);
                 try { result.accept(output); }
-                catch(JSONException failure) {status.setText(R.string.chat_error);}
+                catch(JSONException failure) {report(R.string.chat_error);}
             });
         });
     }
@@ -169,7 +196,7 @@ public final class ChatFragment extends Fragment {
         if(hasProfile) { next.run(); return; }
         request("list",args(),true,result->{
             if(result.optJSONObject("profile")!=null){ hasProfile=true;next.run();return; }
-            status.setText(R.string.chat_profile_first);
+            report(R.string.chat_profile_first);
             profile(result);
         });
     }
@@ -240,23 +267,124 @@ public final class ChatFragment extends Fragment {
             request("group",args("name",value,"listed",listed.isChecked()),true,r->open(r.getString("id"),value));
         });
     }
+    private int dp(float amount) { return ChatBubble.dp(requireContext(), amount); }
+
+    private int theme(int attr) { return ChatBubble.token(requireContext(), attr); }
+
+    private int ink() { return theme(com.google.android.material.R.attr.colorOnSurface); }
+
+    private int surface() { return theme(com.google.android.material.R.attr.colorSurface); }
+
+    private void report(int label) {
+        if (label == 0) {
+            status.setText("");
+            status.setVisibility(View.GONE);
+        } else {
+            status.setText(label);
+            status.setPadding(dp(16), dp(6), dp(16), dp(6));
+            status.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private View separator() {
+        View line = new View(requireContext());
+        line.setBackgroundColor(MaterialColors.layer(surface(), ink(), .13f));
+        line.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
+        return line;
+    }
+
+    private ImageButton action(int icon, int description, int fill, int tint, Runnable run) {
+        ImageButton view = new ImageButton(requireContext());
+        view.setImageResource(icon);
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        view.setImageTintList(ColorStateList.valueOf(tint));
+        view.setBackground(ChatBubble.ripple(requireContext(), fill, tint, 24));
+        view.setContentDescription(getString(description));
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(view, getString(description));
+        view.setOnClickListener(v -> run.run());
+        return view;
+    }
+
+    private void conversationBar(String id, String name) {
+        Context context = requireContext();
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(56));
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.setBackgroundColor(surface());
+        row.addView(action(R.drawable.ic_back, R.string.chat_back, Color.TRANSPARENT, ink(), this::home),
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView title = ChatBubble.text(context, name, 18, ink());
+        title.setTypeface(null, Typeface.BOLD);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPadding(dp(6), 0, dp(6), 0);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+        row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageButton more = action(R.drawable.ic_chat_more, R.string.chat_menu, Color.TRANSPARENT, ink(), () -> {});
+        more.setOnClickListener(v -> {
+            PopupMenu options = new PopupMenu(context, v);
+            options.getMenu().add(0, R.string.chat_reload, 0, R.string.chat_reload);
+            options.getMenu().add(0, R.string.chat_info, 1, R.string.chat_info);
+            options.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == R.string.chat_info) groupInfo(id);
+                else if (!busy) { before = 0; loadMessages(true); }
+                return true;
+            });
+            options.show();
+        });
+        row.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        conversationHeader.addView(row);
+        conversationHeader.addView(separator());
+        conversationHeader.setVisibility(View.VISIBLE);
+    }
+
+    private void setupComposer(String id) {
+        Context context = requireContext();
+        composer.setBackgroundColor(surface());
+        composer.addView(separator());
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.BOTTOM);
+        row.setPadding(dp(12), dp(8), dp(12), dp(8));
+        compose = new EditText(context);
+        compose.setHint(R.string.chat_message_hint);
+        compose.setTextColor(ink());
+        compose.setHintTextColor(MaterialColors.layer(surface(), ink(), .76f));
+        compose.setTextSize(16);
+        compose.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        compose.setMaxLines(5);
+        compose.setMinHeight(dp(48));
+        compose.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
+        compose.setPadding(dp(15), dp(11), dp(15), dp(11));
+        GradientDrawable fieldBackground = ChatBubble.shape(context, MaterialColors.layer(surface(), ink(), .05f), 23);
+        fieldBackground.setStroke(dp(1), MaterialColors.layer(surface(), ink(), .20f));
+        compose.setBackground(fieldBackground);
+        row.addView(compose, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams send = new LinearLayout.LayoutParams(dp(48), dp(48));
+        send.setMarginStart(dp(8));
+        row.addView(action(R.drawable.ic_chat_send, R.string.chat_send,
+                theme(com.google.android.material.R.attr.colorPrimary),
+                theme(com.google.android.material.R.attr.colorOnPrimary), () -> {
+                    String value = compose.getText().toString().trim();
+                    if (value.isEmpty()) { compose.setError(getString(R.string.chat_required)); return; }
+                    request("send", args("id", id, "text", value), true, result -> {
+                        if (compose.getText().toString().trim().equals(value)) compose.setText("");
+                        before = 0;
+                        loadMessages(true);
+                    });
+                }), send);
+        composer.addView(row);
+        composer.setVisibility(View.VISIBLE);
+    }
+
     private void open(String id,String name) {
         room=id;roomName=name;before=0;hasMore=false;layout();
-        body.addView(line(name));
-        button(body,R.string.chat_back,this::home);
-        button(body,R.string.chat_reload,()->{before=0;loadMessages(true);});
-        Button older=button(body,R.string.chat_older,()->loadOlder());older.setEnabled(false);
-        button(body,R.string.chat_info,()->groupInfo(id));
-        composer.setVisibility(View.VISIBLE);
-        compose=field(composer,R.string.chat_message_hint,2000);
-        button(composer,R.string.chat_send,()->{
-            String value=compose.getText().toString().trim();
-            if(value.isEmpty()){compose.setError(getString(R.string.chat_required));return;}
-            request("send",args("id",id,"text",value),true,r->{
-                if(compose.getText().toString().trim().equals(value)) compose.setText("");
-                before=0;loadMessages(true);
-            });
-        });
+        body.setPadding(dp(12), dp(4), dp(12), dp(10));
+        conversationBar(id, name);
+        Button older = button(body, R.string.chat_older, this::loadOlder);
+        older.setVisibility(View.GONE);
+        setupComposer(id);
         messages=new LinearLayout(requireContext());messages.setOrientation(LinearLayout.VERTICAL);messages.setTag(older);
         body.addView(messages);
         loadMessages(true);
@@ -264,7 +392,7 @@ public final class ChatFragment extends Fragment {
     private long anchor;
     private String rendered="";
     private void loadOlder() {
-        if(hasMore && anchor>0){ before=anchor;loadMessages(true); }
+        if(!busy && hasMore && anchor>0){ before=anchor;loadMessages(true); }
     }
     private void loadMessages(boolean indicate) {
         request("messages",args("id",room,"before",before),indicate,r->{
@@ -272,25 +400,44 @@ public final class ChatFragment extends Fragment {
             String digest=room + ":" + before + ":" + values.toString();
             if(!indicate && digest.equals(rendered)) return;
             rendered=digest;
+            boolean followLatest = before == 0 && (indicate
+                    || body.getHeight() - scroller.getHeight() - scroller.getScrollY() <= dp(60));
             messages.removeAllViews();anchor=0;hasMore=values.length()==40;
             if(values.length()==0) messages.addView(line(getString(R.string.chat_no_messages)));
+            Context context = requireContext();
+            DateFormat clock = android.text.format.DateFormat.getTimeFormat(context);
+            DateFormat date = android.text.format.DateFormat.getMediumDateFormat(context);
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate shownDay = null;
             for(int i=0;i<values.length();i++){
                 JSONObject value=values.getJSONObject(i);
                 if(i==0) anchor=value.getLong("sequence");
-                String author=value.optBoolean("mine") ? getString(R.string.chat_you)
-                        : value.isNull("sender") ? getString(R.string.chat_removed) : value.getString("sender");
-                messages.addView(line(author+"\n"+value.getString("text")));
+                boolean mine = value.optBoolean("mine");
+                String author = value.isNull("sender") ? getString(R.string.chat_removed) : value.getString("sender");
+                ZonedDateTime sent = ChatBubble.localTimestamp(value.optString("sentAt"), zone);
+                Date instant = sent == null ? null : Date.from(sent.toInstant());
+                if (sent != null && !sent.toLocalDate().equals(shownDay)) {
+                    shownDay = sent.toLocalDate();
+                    messages.addView(ChatBubble.day(context, date.format(instant)));
+                }
+                messages.addView(ChatBubble.message(context, mine, author, value.getString("text"),
+                        instant == null ? "" : clock.format(instant)));
             }
-            ((Button)messages.getTag()).setEnabled(hasMore);
-            if(before==0 && indicate) {
+            ((Button)messages.getTag()).setVisibility(hasMore ? View.VISIBLE : View.GONE);
+            if (followLatest) {
                 int pageEpoch=generation;
-                scroller.post(()->{if(scroller!=null && pageEpoch==generation) scroller.fullScroll(View.FOCUS_DOWN);});
+                scroller.post(()->{
+                    if (scroller!=null && pageEpoch==generation)
+                        scroller.scrollTo(0, Math.max(0, body.getHeight()-scroller.getHeight()));
+                });
+            } else if (indicate && before > 0) {
+                scroller.scrollTo(0, 0);
             }
         });
     }
     private void groupInfo(String id) {
         request("room",args("id",id),true,result->{
-            if(!result.optBoolean("group")){ status.setText(R.string.chat_direct);return; }
+            if(!result.optBoolean("group")){ report(R.string.chat_direct);return; }
             LinearLayout content=new LinearLayout(requireContext());content.setOrientation(LinearLayout.VERTICAL);
             content.addView(line(getString(R.string.chat_id,id)));
             button(content,R.string.chat_copy_id,()->copy(id));
@@ -299,10 +446,10 @@ public final class ChatFragment extends Fragment {
                 EditText invite=field(content,R.string.chat_invite_hint,64);
                 JSONArray members=result.getJSONArray("members");
                 button(content,R.string.chat_invite,()->request("invite",args("id",id,"person",invite.getText().toString().trim()),true,r->{
-                    invite.setText("");status.setText(R.string.chat_invited);
+                    invite.setText("");report(R.string.chat_invited);
                 }));
                 button(content,R.string.chat_remove_member,()->request("remove",args("id",id,"person",invite.getText().toString().trim()),true,r->{
-                    invite.setText("");status.setText(R.string.chat_member_removed);
+                    invite.setText("");report(R.string.chat_member_removed);
                 }));
                 if(members.length()>0) content.addView(line(getString(R.string.chat_members)));
                 for(int i=0;i<members.length();i++){
