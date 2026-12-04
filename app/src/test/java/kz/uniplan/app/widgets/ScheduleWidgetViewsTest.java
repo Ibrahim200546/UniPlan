@@ -51,6 +51,7 @@ public class ScheduleWidgetViewsTest {
         assertTrue(widget.findViewById(R.id.widget_next_meta).getBottom() <= inner.getHeight());
     }
 
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void shortLauncherReservationKeepsNextAndTodayUsable() {
         for (int height : new int[]{80, 96}) {
             Bundle options = new Bundle();
