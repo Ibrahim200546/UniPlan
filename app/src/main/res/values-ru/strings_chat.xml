@@ -49,4 +49,9 @@
     <string name="chat_member_row">%1$s · %2$s</string>
     <string name="chat_study_group">Учебная группа (необязательно)</string>
     <string name="chat_menu">Меню беседы</string>
+    <string name="chat_lobby_title">Беседы</string>
+    <string name="chat_lobby_subtitle">Личные сообщения и группы</string>
+    <string name="chat_lobby_search">Найти человека или группу</string>
+    <string name="chat_lobby_empty">Пока нет бесед</string>
+    <string name="chat_lobby_empty_detail">Найдите человека или создайте группу, чтобы отправить первое сообщение.</string>
 </resources>

@@ -1,9 +1,11 @@
 package kz.uniplan.app.widgets;
 
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.os.Build;
+import android.os.Bundle;
 import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -12,19 +14,28 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import kz.uniplan.app.R;
 import kz.uniplan.app.util.AppearancePalette;
 
 /** Builds launcher-safe RemoteViews. The renderer has no account or database access. */
 final class ScheduleWidgetViews {
     private static final int WIDE_MIN_WIDTH = 250;
-    private static final int[] BANDS = {R.id.widget_band_1, R.id.widget_band_2, R.id.widget_band_3};
-    private static final int[] TIMES = {R.id.widget_slot_1, R.id.widget_slot_2, R.id.widget_slot_3};
-    private static final int[] SUBJECTS = {R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3};
-    private static final int[] ROOMS = {R.id.widget_room_1, R.id.widget_room_2, R.id.widget_room_3};
+    private static final int MIN_TODAY_WIDTH = 220;
+    private static final int STANDARD_TODAY_HEIGHT = 135;
+    private static final int MIN_WIDGET_HEIGHT = 110;
+
+    private static final Pattern NUMBERED_ROOM = Pattern.compile(
+            "^(?:ауд(?:итория)?[.\\s]+)?(?:№\\s*)?([0-9]{1,6}(?:[/-][0-9]{1,4})?)(?:\\s*(-?\\p{L}))?(?=$|[\\s(\\[,:;–—])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern BUILDING_ONLY = Pattern.compile(
+            "^\\s*(?:оқу\\s+ғимараты|корпус|здание|учебный\\s+корпус|building)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private ScheduleWidgetViews() {}
 
@@ -50,7 +61,8 @@ final class ScheduleWidgetViews {
         view.setInt(R.id.widget_primary, "setMaxLines",
                 context.getResources().getConfiguration().fontScale >= 1.30f ? 1 : 2);
         view.setTextColor(R.id.widget_date, colors.muted());
-        view.setTextColor(R.id.widget_room, colors.muted());
+        view.setTextColor(R.id.widget_room, colors.onPill());
+        paint(view, R.id.widget_room, colors.pill(), night ? R.drawable.widget_time_night : R.drawable.widget_time_day);
         view.setTextColor(R.id.widget_time, colors.onPill());
         paint(view, R.id.widget_time, colors.pill(), night ? R.drawable.widget_time_night : R.drawable.widget_time_day);
         view.setViewVisibility(R.id.widget_next_meta, lesson == null ? View.GONE : View.VISIBLE);
@@ -70,57 +82,107 @@ final class ScheduleWidgetViews {
         return view;
     }
 
+    static RemoteViews todayForOptions(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                       WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            RemoteViews exact = exactToday(context, palette, night, open, snapshot, status, options);
+            if (exact != null) return exact;
+        }
+        // Legacy launchers publish portrait/landscape bounds rather than exact sizes.
+        int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, MIN_TODAY_WIDTH);
+        int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, STANDARD_TODAY_HEIGHT);
+        int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth);
+        int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight);
+        RemoteViews portrait = today(context, palette, night, open, snapshot, status, wide(minWidth), maxHeight);
+        if (maxWidth == minWidth && maxHeight == minHeight) return portrait;
+        RemoteViews landscape = today(context, palette, night, open, snapshot, status, wide(maxWidth), minHeight);
+        return new RemoteViews(landscape, portrait);
+    }
+
     @RequiresApi(31)
-    static RemoteViews responsiveToday(Context context, AppearancePalette palette, boolean night, PendingIntent open,
-                                       WidgetSchedule.Snapshot snapshot, int status) {
-        return new RemoteViews(Map.of(
-                new SizeF(220, 135), today(context, palette, night, open, snapshot, status, false),
-                new SizeF(WIDE_MIN_WIDTH, 135), today(context, palette, night, open, snapshot, status, true)));
+    @SuppressWarnings("deprecation")
+    private static RemoteViews exactToday(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                          WidgetSchedule.Snapshot snapshot, int status, Bundle options) {
+        List<SizeF> sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+        if (sizes == null || sizes.isEmpty() || sizes.size() > 8) return null;
+        Map<SizeF, RemoteViews> variants = new LinkedHashMap<>();
+        for (SizeF size : sizes) {
+            if (size == null || !Float.isFinite(size.getWidth()) || !Float.isFinite(size.getHeight())
+                    || size.getWidth() <= 0 || size.getHeight() <= 0) continue;
+            variants.put(size, today(context, palette, night, open, snapshot, status,
+                    wide(Math.round(size.getWidth())), Math.round(size.getHeight())));
+        }
+        return variants.isEmpty() ? null : new RemoteViews(variants);
     }
 
     static RemoteViews today(Context context, AppearancePalette palette, boolean night, PendingIntent open,
-                             WidgetSchedule.Snapshot snapshot, int status, boolean wide) {
+                             WidgetSchedule.Snapshot snapshot, int status, boolean wide, int heightDp) {
         Colors colors = Colors.from(palette, Build.VERSION.SDK_INT >= 31, night);
         RemoteViews view = card(context, colors, night, open,
                 wide ? R.layout.widget_today_schedule_wide : R.layout.widget_today_schedule, R.string.widget_today_title);
         List<WidgetSchedule.Card> lessons = snapshot == null ? Collections.emptyList() : snapshot.today();
         float fontScale = context.getResources().getConfiguration().fontScale;
-        // Leave room for localized labels and the hidden-row count at large text sizes.
-        int shown = Math.min(lessons.size(), fontScale >= 1.75f ? 1
-                : fontScale >= 1.30f ? (wide ? 2 : 1) : (wide ? 3 : 2));
+        boolean multiLine = heightDp >= 160 && fontScale < 1.3f;
+        int shown = Math.min(lessons.size(), visibleRows(wide, heightDp, fontScale));
+        int hidden = snapshot == null ? 0 : lessons.size() - shown + snapshot.remaining();
         view.setViewVisibility(R.id.widget_empty_state, shown == 0 ? View.VISIBLE : View.GONE);
         view.setTextViewText(R.id.widget_empty_state, shown == 0
                 ? context.getString(status == 0 ? R.string.widget_empty_today : status) : "");
         view.setTextColor(R.id.widget_empty_state, colors.ink());
         if (wide) {
-            view.setViewVisibility(R.id.widget_table_head, shown == 0 || fontScale >= 1.30f ? View.GONE : View.VISIBLE);
-            for (int id : new int[] {R.id.widget_col_time, R.id.widget_col_subject, R.id.widget_col_room}) {
+            boolean showHeading = shown > 0 && fontScale < 1.3f
+                    && (heightDp >= 145 || (heightDp >= STANDARD_TODAY_HEIGHT && hidden == 0));
+            view.setViewVisibility(R.id.widget_table_head, showHeading ? View.VISIBLE : View.GONE);
+            for (int id : new int[]{R.id.widget_col_time, R.id.widget_col_subject, R.id.widget_col_room}) {
                 view.setTextColor(id, colors.muted());
             }
             view.setTextViewText(R.id.widget_col_time, context.getString(R.string.widget_column_time));
             view.setTextViewText(R.id.widget_col_subject, context.getString(R.string.widget_column_subject));
             view.setTextViewText(R.id.widget_col_room, context.getString(R.string.widget_column_room));
         }
-        for (int index = 0; index < BANDS.length; index++) {
-            WidgetSchedule.Card lesson = index < shown ? lessons.get(index) : null;
-            String room = lesson == null ? "" : room(lesson);
-            view.setViewVisibility(BANDS[index], lesson == null ? View.GONE : View.VISIBLE);
-            view.setViewVisibility(ROOMS[index], room.isEmpty() ? View.GONE : View.VISIBLE);
-            // Clear every slot too; the launcher may reapply views rather than reinflate them.
-            view.setTextViewText(TIMES[index], lesson == null ? "" : minute(lesson.minute()));
-            view.setTextViewText(SUBJECTS[index], lesson == null ? "" : lesson.subject());
-            view.setTextViewText(ROOMS[index], room);
-            view.setTextColor(TIMES[index], colors.onPill());
-            view.setTextColor(SUBJECTS[index], colors.rowInk());
-            view.setTextColor(ROOMS[index], colors.rowMuted());
-            paint(view, BANDS[index], colors.row(), night ? R.drawable.widget_row_night : R.drawable.widget_row_day);
-            paint(view, TIMES[index], colors.pill(), night ? R.drawable.widget_time_night : R.drawable.widget_time_day);
+        // Reapply clears the old collection first, including after sign-out or a profile change.
+        view.removeAllViews(R.id.widget_rows);
+        for (int index = 0; index < shown; index++) {
+            view.addView(R.id.widget_rows, todayRow(context, colors, night, wide, multiLine, lessons.get(index)));
         }
-        int hidden = snapshot == null ? 0 : lessons.size() - shown + snapshot.remaining();
         view.setViewVisibility(R.id.widget_more, hidden == 0 ? View.GONE : View.VISIBLE);
         view.setTextColor(R.id.widget_more, colors.title());
         view.setTextViewText(R.id.widget_more, hidden == 0 ? "" : context.getString(R.string.widget_more, hidden));
         return view;
+    }
+
+    static int visibleRows(boolean wide, int heightDp, float fontScale) {
+        int height = Math.max(MIN_WIDGET_HEIGHT, heightDp);
+        if (height < 160) {
+            if (fontScale >= 1.75f || height < 120) return 1;
+            if (fontScale >= 1.30f) return wide && height >= 135 ? 2 : 1;
+            return wide && height >= STANDARD_TODAY_HEIGHT ? 3 : 2;
+        }
+        // Budget for padding, header/columns and overflow, then the tallest allowed row.
+        int rowDp = Math.round((wide ? 42 : 58) * Math.max(1f, fontScale));
+        int fitted = (height - 60) / rowDp;
+        int baseline = fontScale >= 1.75f ? 1 : fontScale >= 1.30f || !wide ? 2 : 3;
+        return Math.min(WidgetSchedule.TODAY_LIMIT, Math.max(baseline, fitted));
+    }
+
+    private static RemoteViews todayRow(Context context, Colors colors, boolean night, boolean wide,
+                                        boolean multiLine, WidgetSchedule.Card lesson) {
+        RemoteViews row = new RemoteViews(context.getPackageName(),
+                wide ? R.layout.widget_today_row_wide : R.layout.widget_today_row_compact);
+        String label = room(lesson);
+        row.setTextViewText(R.id.widget_row_time, minute(lesson.minute()));
+        row.setTextViewText(R.id.widget_row_subject, lesson.subject());
+        row.setInt(R.id.widget_row_subject, "setMaxLines", multiLine ? 2 : 1);
+        row.setTextViewText(R.id.widget_row_room, label);
+        row.setViewVisibility(R.id.widget_row_room, label.isEmpty() ? View.GONE : View.VISIBLE);
+        row.setTextColor(R.id.widget_row_time, colors.onPill());
+        row.setTextColor(R.id.widget_row_subject, colors.rowInk());
+        row.setTextColor(R.id.widget_row_room, colors.onPill());
+        paint(row, R.id.widget_row_band, colors.row(), night ? R.drawable.widget_row_night : R.drawable.widget_row_day);
+        int badge = night ? R.drawable.widget_time_night : R.drawable.widget_time_day;
+        paint(row, R.id.widget_row_time, colors.pill(), badge);
+        paint(row, R.id.widget_row_room, colors.pill(), badge);
+        return row;
     }
 
     static boolean wide(int widthDp) { return widthDp >= WIDE_MIN_WIDTH; }
@@ -149,5 +211,15 @@ final class ScheduleWidgetViews {
     }
 
     private static String minute(int minute) { return String.format(Locale.ROOT, "%02d:%02d", minute / 60, minute % 60); }
-    private static String room(WidgetSchedule.Card lesson) { return lesson.room() == null ? "" : lesson.room().trim(); }
+    private static String room(WidgetSchedule.Card lesson) { return shortRoom(lesson.room()); }
+
+    static String shortRoom(String raw) {
+        String label = raw == null ? "" : raw.trim();
+        Matcher match = NUMBERED_ROOM.matcher(label);
+        if (!match.find()) return label;
+        // A leading building-only label (e.g. «№ 2 оқу ғимараты») has no room.
+        // Parenthesized building details after a real room are not part of its badge.
+        if (match.group(2) == null && BUILDING_ONLY.matcher(label.substring(match.end())).find()) return label;
+        return match.group(1) + (match.group(2) == null ? "" : match.group(2));
+    }
 }

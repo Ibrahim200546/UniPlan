@@ -14,7 +14,7 @@ import kz.uniplan.app.domain.schedule.LessonTimes;
 
 /** Pure selection and ordering. No launcher data is shared between account epochs. */
 final class WidgetSchedule {
-    static final int TODAY_LIMIT = 3;
+    static final int TODAY_LIMIT = 10;
     record Card(String subject, int minute, String room, long nextStart) {}
     record Snapshot(Card next, List<Card> today, int remaining, long refreshAt) {}
 

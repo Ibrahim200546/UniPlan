@@ -9,11 +9,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.RemoteViews;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import kz.uniplan.app.R;
@@ -30,49 +33,82 @@ public class ScheduleWidgetViewsTest {
     private final Context context = russian();
     private final AppearancePalette palette = AppearancePalette.defaults(false);
 
-    @Test public void nextShowsSubjectTimeRoomAndKeepsItsScheduleClick() {
+    @Test public void nextShowsRoomBadgeAndPaintsOnlyItsContent() {
         RemoteViews views = ScheduleWidgetViews.next(context, palette, false, open(), snapshot(), 0);
         View widget = views.apply(context, new FrameLayout(context));
         assertEquals("JavaScript", text(widget, R.id.widget_primary));
         assertEquals("08:30", text(widget, R.id.widget_time));
-        assertEquals("315", text(widget, R.id.widget_room));
-        assertTrue(widget.hasOnClickListeners());
-        measure(widget, 164, 120);
-        assertTrue(widget.findViewById(R.id.widget_next_meta).getBottom() <= widget.getHeight());
+        assertEquals("315Б", text(widget, R.id.widget_room));
+        assertTrue(widget.findViewById(R.id.widget_room).getBackground() != null);
+        assertTrue(widget.findViewById(R.id.widget_container).hasOnClickListeners());
+        measure(widget, 164, 225);
+        View inner = widget.findViewById(R.id.widget_container);
+        assertTrue(widget.getBackground() == null);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, inner.getLayoutParams().height);
+        assertTrue(inner.getHeight() < widget.getHeight());
+        assertTrue(widget.findViewById(R.id.widget_next_meta).getBottom() <= inner.getHeight());
     }
 
     @Test public void compactTableShowsRoomUnderSubjectAndCountsHiddenLessons() {
-        RemoteViews views = ScheduleWidgetViews.today(context, palette, false, open(), snapshot(), 0, false);
+        RemoteViews views = ScheduleWidgetViews.today(context, palette, false, open(), snapshot(), 0, false, 135);
         View table = views.apply(context, new FrameLayout(context));
-        assertEquals("08:30", text(table, R.id.widget_slot_1));
-        assertEquals("JavaScript", text(table, R.id.widget_row_1));
-        assertEquals("315", text(table, R.id.widget_room_1));
-        assertEquals(View.GONE, table.findViewById(R.id.widget_band_3).getVisibility());
+        View first = rows(table).getChildAt(0);
+        assertEquals("08:30", text(first, R.id.widget_row_time));
+        assertEquals("JavaScript", text(first, R.id.widget_row_subject));
+        assertEquals("315Б", text(first, R.id.widget_row_room));
+        assertEquals(2, rows(table).getChildCount());
         assertEquals("Ещё 3", text(table, R.id.widget_more));
         measure(table, 220, 135);
-        View subject = table.findViewById(R.id.widget_row_1), room = table.findViewById(R.id.widget_room_1);
+        View subject = first.findViewById(R.id.widget_row_subject), room = first.findViewById(R.id.widget_row_room);
         assertTrue(room.getTop() >= subject.getBottom());
         assertTrue(table.findViewById(R.id.widget_more).getBottom() <= table.getHeight());
     }
 
-    @Test public void wideTableShowsThreeColumnsAndClearsOldRowsOnSignOut() {
-        RemoteViews views = ScheduleWidgetViews.today(context, palette, false, open(), snapshot(), 0, true);
-        View table = views.apply(context, new FrameLayout(context));
+    @Test public void wideTableUsesMoreHeightAndClearsRowsOnSignOut() {
+        List<WidgetSchedule.Card> lessons = new ArrayList<>(snapshot().today());
+        String longTitle = "Java тілінде мобильді қосымшаларды құру";
+        lessons.add(new WidgetSchedule.Card(longTitle, 740, "323 (Электроника)", 0));
+        lessons.add(new WidgetSchedule.Card("3D", 790, "321", 0));
+        lessons.add(new WidgetSchedule.Card("English", 840, "Кабинет Хуавей", 0));
+        WidgetSchedule.Snapshot roomy = new WidgetSchedule.Snapshot(snapshot().next(), lessons, 0, 0);
+        View table = ScheduleWidgetViews.today(context, palette, false, open(), roomy, 0, true, 380)
+                .apply(context, new FrameLayout(context));
         assertEquals("Время", text(table, R.id.widget_col_time));
         assertEquals("Предмет", text(table, R.id.widget_col_subject));
         assertEquals("Ауд.", text(table, R.id.widget_col_room));
-        assertEquals(View.VISIBLE, table.findViewById(R.id.widget_band_3).getVisibility());
-        assertEquals("Ещё 2", text(table, R.id.widget_more));
-        measure(table, 252, 135);
-        assertTrue(table.findViewById(R.id.widget_slot_1).getRight() <= table.findViewById(R.id.widget_row_1).getLeft());
-        assertTrue(table.findViewById(R.id.widget_row_1).getRight() <= table.findViewById(R.id.widget_room_1).getLeft());
-        ScheduleWidgetViews.today(context, palette, false, open(), null, R.string.widget_sign_in, true)
+        assertEquals(6, rows(table).getChildCount());
+        assertEquals(View.GONE, table.findViewById(R.id.widget_more).getVisibility());
+        View longRow = rows(table).getChildAt(3);
+        assertEquals(longTitle, text(longRow, R.id.widget_row_subject));
+        assertEquals(2, ((TextView) longRow.findViewById(R.id.widget_row_subject)).getMaxLines());
+        assertEquals("323", text(longRow, R.id.widget_row_room));
+        assertEquals("Кабинет Хуавей", text(rows(table).getChildAt(5), R.id.widget_row_room));
+        measure(table, 320, 380);
+        assertTrue(table.getBackground() == null);
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT,
+                table.findViewById(R.id.widget_container).getLayoutParams().height);
+        ScheduleWidgetViews.today(context, palette, false, open(), null, R.string.widget_sign_in, true, 380)
                 .reapply(context, table);
         assertEquals("Войдите в UniPlan", text(table, R.id.widget_empty_state));
         assertEquals(View.GONE, table.findViewById(R.id.widget_table_head).getVisibility());
-        assertEquals(View.GONE, table.findViewById(R.id.widget_band_1).getVisibility());
-        assertEquals("", text(table, R.id.widget_row_1));
-        assertEquals("", text(table, R.id.widget_room_1));
+        assertEquals(0, rows(table).getChildCount());
+    }
+
+    @Test public void shortRoomNeverChangesAnUnnumberedOrBuildingOnlyLabel() {
+        assertEquals("323", ScheduleWidgetViews.shortRoom("323 (Электроника және радиоэлектроника зертханасы)"));
+        assertEquals("320", ScheduleWidgetViews.shortRoom("320 (№ 2 оқу ғимараты)"));
+        assertEquals("301а", ScheduleWidgetViews.shortRoom("301 а (№ 1 оқу ғимараты)"));
+        assertEquals("315Б", ScheduleWidgetViews.shortRoom("ауд. 315Б, корпус 2"));
+        assertEquals("315Б", ScheduleWidgetViews.shortRoom("315Б (корпус 2)"));
+        assertEquals("315", ScheduleWidgetViews.shortRoom("315 (корпус 2)"));
+        assertEquals("2 корпус", ScheduleWidgetViews.shortRoom("2 корпус"));
+        assertEquals("323/1", ScheduleWidgetViews.shortRoom("323/1, корпус 2"));
+        assertEquals("№ 2 оқу ғимараты", ScheduleWidgetViews.shortRoom("№ 2 оқу ғимараты"));
+        assertEquals("Кабинет Хуавей", ScheduleWidgetViews.shortRoom("Кабинет Хуавей"));
+        assertEquals("", ScheduleWidgetViews.shortRoom(null));
+        assertEquals(1, ScheduleWidgetViews.visibleRows(false, 110, 1f));
+        assertEquals(3, ScheduleWidgetViews.visibleRows(true, 135, 1f));
+        assertTrue(ScheduleWidgetViews.visibleRows(true, 380, 1f) > 3);
     }
 
     @Test public void appearanceAndResponsiveBreakpointsKeepTextLegible() {
@@ -111,12 +147,14 @@ public class ScheduleWidgetViewsTest {
     }
 
     private static WidgetSchedule.Snapshot snapshot() {
-        WidgetSchedule.Card first = new WidgetSchedule.Card("JavaScript", 510, "315",
+        WidgetSchedule.Card first = new WidgetSchedule.Card("JavaScript", 510, "315Б (корпус 2)",
                 Instant.parse("2026-12-04T03:30:00Z").toEpochMilli());
         return new WidgetSchedule.Snapshot(first, List.of(first,
                 new WidgetSchedule.Card("3D Max", 600, "№ 1 оқу ғимараты", 0),
                 new WidgetSchedule.Card("1C", 720, "", 0)), 2, 0);
     }
+
+    private static LinearLayout rows(View parent) { return parent.findViewById(R.id.widget_rows); }
 
     private static String text(View parent, int id) { return ((TextView) parent.findViewById(id)).getText().toString(); }
 
