@@ -73,7 +73,9 @@ final class ChatBubble {
                 context.getString(kz.uniplan.app.R.string.chat_you));
         content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         content.setGravity(Gravity.START);
-        content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            content.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
+        }
         bubble.addView(content, new LinearLayout.LayoutParams(-2, -2));
         if (!time.isEmpty()) {
             TextView metadata = text(context, time, 12, MaterialColors.layer(fill, ink, .82f));
