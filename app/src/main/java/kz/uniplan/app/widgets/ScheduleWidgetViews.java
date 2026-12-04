@@ -47,9 +47,8 @@ final class ScheduleWidgetViews {
         RemoteViews view = card(context, colors, night, open, R.layout.widget_next_lesson, R.string.widget_next_title);
         WidgetSchedule.Card lesson = snapshot == null ? null : snapshot.next();
         view.setTextColor(R.id.widget_primary, colors.ink());
-        if (context.getResources().getConfiguration().fontScale >= 1.30f) {
-            view.setInt(R.id.widget_primary, "setMaxLines", 1);
-        }
+        view.setInt(R.id.widget_primary, "setMaxLines",
+                context.getResources().getConfiguration().fontScale >= 1.30f ? 1 : 2);
         view.setTextColor(R.id.widget_date, colors.muted());
         view.setTextColor(R.id.widget_room, colors.muted());
         view.setTextColor(R.id.widget_time, colors.onPill());
