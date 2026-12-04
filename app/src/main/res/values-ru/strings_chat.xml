@@ -54,4 +54,8 @@
     <string name="chat_lobby_search">Найти человека или группу</string>
     <string name="chat_lobby_empty">Пока нет бесед</string>
     <string name="chat_lobby_empty_detail">Найдите человека или создайте группу, чтобы отправить первое сообщение.</string>
+    <string name="chat_search_clear">Очистить поиск</string>
+    <string name="chat_panel_expanded">Развёрнуто</string>
+    <string name="chat_panel_collapsed">Свёрнуто</string>
+    <string name="chat_profile_saved">Профиль сохранён.</string>
 </resources>

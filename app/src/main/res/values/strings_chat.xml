@@ -54,4 +54,8 @@
     <string name="chat_lobby_search">Адамды немесе топты іздеу</string>
     <string name="chat_lobby_empty">Әзірге әңгіме жоқ</string>
     <string name="chat_lobby_empty_detail">Алғашқы хабарламаны жіберу үшін адамды табыңыз немесе топ құрыңыз.</string>
+    <string name="chat_search_clear">Іздеуді тазалау</string>
+    <string name="chat_panel_expanded">Ашық</string>
+    <string name="chat_panel_collapsed">Жабық</string>
+    <string name="chat_profile_saved">Профиль сақталды.</string>
 </resources>

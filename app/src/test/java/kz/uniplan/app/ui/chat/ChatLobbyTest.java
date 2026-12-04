@@ -8,6 +8,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.graphics.ColorUtils;
@@ -24,26 +28,67 @@ import org.robolectric.annotation.Config;
 @org.robolectric.annotation.ConscryptMode(org.robolectric.annotation.ConscryptMode.Mode.OFF)
 @Config(sdk = 28)
 public final class ChatLobbyTest {
-    @Test public void allFourActionsAreWiredOnNarrowLargeTextScreen() {
+    @Test public void inlineSearchAndThreeActionsFitNarrowLargeTextScreen() {
         Context context = themed(false);
         List<String> opened = new ArrayList<>();
-        LinearLayout header = (LinearLayout) new ChatLobby(context).header(
-                () -> opened.add("profile"), () -> opened.add("search"),
-                () -> opened.add("group"), () -> opened.add("reload"));
+        ChatLobby.Header controls = new ChatLobby(context).header(
+                () -> opened.add("profile"), () -> opened.add("group"), () -> opened.add("reload"));
+        LinearLayout header = controls.view;
         measure(context, header, 248); // 280dp phone minus the fragment's side padding.
         LinearLayout top = (LinearLayout) header.getChildAt(0);
         View profile = top.getChildAt(1);
         View reload = top.getChildAt(2);
-        View search = header.getChildAt(2);
-        View group = header.getChildAt(3);
-        for (View action : new View[]{profile, reload, search, group}) {
+        for (View action : new View[]{profile, reload, controls.group}) {
             assertTrue(action.getMeasuredWidth() >= ChatBubble.dp(context, 48));
             assertTrue(action.getMeasuredHeight() >= ChatBubble.dp(context, 48));
             assertTrue(action.performClick());
         }
+        assertTrue(controls.search.getParent() instanceof LinearLayout);
+        assertEquals(context.getString(R.string.chat_lobby_search), controls.search.getHint());
+        assertEquals(EditorInfo.IME_ACTION_SEARCH, controls.search.getImeOptions());
+        assertTrue(controls.search.isFocusable());
+        assertFalse(controls.search.isSaveEnabled());
+        for (String value : List.of("Айша", "АЖҚ-321", "cdc46b05-7b2f-4c37-c2b9-81379aa588fb")) {
+            controls.search.setText(value);
+            assertEquals(value, controls.search.getText().toString());
+        }
+        assertTrue(controls.clear.performClick());
+        assertEquals(0, controls.search.length());
         assertEquals(context.getString(R.string.chat_profile), profile.getContentDescription());
         assertEquals(context.getString(R.string.chat_reload), reload.getContentDescription());
-        assertEquals(List.of("profile", "reload", "search", "group"), opened);
+        assertEquals(List.of("profile", "reload", "group"), opened);
+
+        controls.setPanels(true, false, false);
+        assertEquals(1f, controls.glyph.progress, 0f);
+        controls.setPanels(false, true, false);
+        assertEquals(0f, controls.glyph.progress, 0f);
+        assertTrue(controls.profile.isSelected());
+    }
+
+    @Test public void inlineProfileAndGroupControlsReuseThemeAndValidationFields() {
+        Context context = themed(true);
+        ChatLobby lobby = new ChatLobby(context);
+        List<String> sent = new ArrayList<>();
+        LinearLayout profile = lobby.panel(R.string.chat_profile);
+        EditText name = lobby.field(profile, R.string.chat_display_name, 80);
+        EditText studyGroup = lobby.field(profile, R.string.chat_study_group, 60);
+        CheckBox listed = lobby.checkbox(profile, R.string.chat_list_profile, false);
+        Button save = lobby.panelAction(profile, R.string.chat_save, true,
+                () -> sent.add(name.getText() + "/" + studyGroup.getText() + "/" + listed.isChecked()));
+        name.setText("Айша");
+        studyGroup.setText("АЖҚ-321");
+        listed.performClick();
+        assertTrue(save.performClick());
+        assertEquals(List.of("Айша/АЖҚ-321/true"), sent);
+
+        LinearLayout group = lobby.panel(R.string.chat_create_group);
+        EditText groupName = lobby.field(group, R.string.chat_group_name, 80);
+        CheckBox groupListed = lobby.checkbox(group, R.string.chat_list_group, false);
+        Button create = lobby.panelAction(group, R.string.chat_create_group, true,
+                () -> sent.add(groupName.getText() + "/" + groupListed.isChecked()));
+        groupName.setText("Желілер");
+        assertTrue(create.performClick());
+        assertEquals(List.of("Айша/АЖҚ-321/true", "Желілер/false"), sent);
     }
 
     @Test public void lobbyHasPurposefulEmptyAndSignedOutStatesInBothThemes() {
