@@ -89,8 +89,10 @@ public class ScheduleWidgetViewsTest {
     private static void assertTextFits(View root, int id) {
         TextView label = root.findViewById(id);
         assertTrue(label.getLayout() != null);
-        assertTrue(label.getLayout().getHeight() + label.getCompoundPaddingTop()
-                + label.getCompoundPaddingBottom() <= label.getHeight());
+        int needed = label.getLayout().getHeight() + label.getCompoundPaddingTop() + label.getCompoundPaddingBottom();
+        assertTrue(label.getResources().getResourceEntryName(id) + " in host " + root.getWidth() + "×"
+                + root.getHeight() + " takes " + label.getHeight() + "px, needs " + needed + "px",
+                needed <= label.getHeight());
     }
 
     @Test public void compactTableShowsRoomUnderSubjectAndCountsHiddenLessons() {

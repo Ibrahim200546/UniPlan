@@ -7,6 +7,7 @@ import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.annotation.RequiresApi;
@@ -73,9 +74,15 @@ final class ScheduleWidgetViews {
         RemoteViews view = card(context, colors, night, open, R.layout.widget_next_lesson, R.string.widget_next_title);
         WidgetSchedule.Card lesson = snapshot == null ? null : snapshot.next();
         fitShortHost(context, view, heightDp, 11);
-        int gap = dp(context, heightDp < SHORT_LINE_HEIGHT ? 4 : 8);
+        boolean veryShort = heightDp < SHORT_LINE_HEIGHT;
+        int gap = dp(context, veryShort ? 2 : 8);
         view.setViewPadding(R.id.widget_primary, 0, gap, 0, 0);
         view.setViewPadding(R.id.widget_next_meta, 0, gap, 0, 0);
+        view.setTextViewTextSize(R.id.widget_primary, TypedValue.COMPLEX_UNIT_SP, veryShort ? 16 : 18);
+        int badgeHorizontal = dp(context, 7);
+        int badgeVertical = dp(context, veryShort ? 2 : 3);
+        view.setViewPadding(R.id.widget_time, badgeHorizontal, badgeVertical, badgeHorizontal, badgeVertical);
+        view.setViewPadding(R.id.widget_room, badgeHorizontal, badgeVertical, badgeHorizontal, badgeVertical);
         view.setTextColor(R.id.widget_primary, colors.ink());
         view.setInt(R.id.widget_primary, "setMaxLines",
                 heightDp < MIN_WIDGET_HEIGHT || context.getResources().getConfiguration().fontScale >= 1.30f ? 1 : 2);
