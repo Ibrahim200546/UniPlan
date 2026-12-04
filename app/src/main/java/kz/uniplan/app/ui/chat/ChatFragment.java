@@ -13,11 +13,21 @@ import android.os.Looper;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.transition.ChangeBounds;
+import android.transition.Fade;
+import android.transition.TransitionManager;
+import android.transition.TransitionSet;
+import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.appcompat.widget.PopupMenu;
@@ -50,7 +60,9 @@ public final class ChatFragment extends Fragment {
     private ScrollView scroller;
     private EditText compose;
     private String room, roomName;
-    private boolean busy, hasMore, hasProfile;
+    private boolean busy, hasMore;
+    private LobbyState lobbyState;
+    private OnBackPressedCallback lobbyBack;
     private long before;
     private static final long REFRESH_MS=5000;
     private int generation;
@@ -99,19 +111,40 @@ public final class ChatFragment extends Fragment {
         }
         return root;
     }
+    @Override public void onViewCreated(View view, Bundle state) {
+        super.onViewCreated(view, state);
+        lobbyBack = new OnBackPressedCallback(false) {
+            @Override public void handleOnBackPressed() {
+                if (lobbyState != null) lobbyState.back();
+            }
+        };
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), lobbyBack);
+        if (lobbyState != null) lobbyState.updateBack();
+    }
+
     @Override public void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);out.putString("room",room);out.putString("roomName",roomName);
     }
     @Override public void onResume() { super.onResume(); ui.postDelayed(refresh, REFRESH_MS); }
     @Override public void onPause() { ui.removeCallbacks(refresh); super.onPause(); }
     @Override public void onDestroyView() {
+        clearLobby();
+        lobbyBack = null;
         worker.shutdownNow();ui.removeCallbacksAndMessages(null);
         body=null;status=null;messages=null;scroller=null;compose=null;composer=null;conversationHeader=null;
         busy=false;generation++;super.onDestroyView();
     }
+    private void clearLobby() {
+        if (lobbyState != null) lobbyState.dispose();
+        lobbyState = null;
+        if (lobbyBack != null) lobbyBack.setEnabled(false);
+    }
+
     private void layout() {
+        clearLobby();
         busy=false;generation++;
         body.removeAllViews();
+        body.setFocusableInTouchMode(false);
         body.setPadding(dp(16), dp(16), dp(16), dp(16));
         report(0);
         conversationHeader.removeAllViews();
@@ -159,124 +192,315 @@ public final class ChatFragment extends Fragment {
             ui.post(()->{
                 if(body==null || generation!=epoch || auth.current()!=expected) return;
                 busy=false;
-                if(problem!=null) {
-                    if(problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).missingBackend)
-                        report(R.string.chat_backend_missing);
-                    else if(problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).unavailable)
-                        report(R.string.chat_unavailable);
-                    else report(R.string.chat_error);
-                    return;
+                try {
+                    if(problem!=null) {
+                        if(problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).missingBackend)
+                            report(R.string.chat_backend_missing);
+                        else if(problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).unavailable)
+                            report(R.string.chat_unavailable);
+                        else report(R.string.chat_error);
+                        return;
+                    }
+                    report(0);
+                    try { result.accept(output); }
+                    catch(JSONException failure) {report(R.string.chat_error);}
+                } finally {
+                    if (lobbyState != null) lobbyState.onIdle();
                 }
-                report(0);
-                try { result.accept(output); }
-                catch(JSONException failure) {report(R.string.chat_error);}
             });
         });
     }
     private void home() {
         room=null;roomName=null;layout();
-        Context context = requireContext();
-        ChatLobby lobby = new ChatLobby(context);
-        body.addView(lobby.header(
-                () -> request("list", args(), true, this::profile),
-                () -> requireProfile(this::search),
-                () -> requireProfile(this::createGroup),
-                () -> { if (!busy) home(); }));
-        LinearLayout list = new LinearLayout(context);
-        list.setOrientation(LinearLayout.VERTICAL);
-        body.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        request("list",args(),true,result->{
-            hasProfile=result.optJSONObject("profile")!=null;
-            JSONArray rows=result.getJSONArray("rooms");
-            if(rows.length()==0) {
-                list.addView(lobby.empty(false));
-                return;
-            }
-            for(int i=0;i<rows.length();i++){
-                JSONObject item=rows.getJSONObject(i);
-                String id=item.getString("id");
-                String name=item.isNull("name") ? getString(R.string.chat_removed) : item.getString("name");
-                if (i > 0) list.addView(lobby.divider());
-                list.addView(lobby.room(name, () -> open(id,name)));
-            }
-        });
+        lobbyState = new LobbyState();
+        lobbyState.loadRooms(null);
     }
-    private void requireProfile(Runnable next) {
-        if(busy) return;
-        if(hasProfile) { next.run(); return; }
-        request("list",args(),true,result->{
-            if(result.optJSONObject("profile")!=null){ hasProfile=true;next.run();return; }
-            report(R.string.chat_profile_first);
-            profile(result);
-        });
-    }
-    private void profile(JSONObject result) throws JSONException {
-        JSONObject member=result.optJSONObject("profile");
-        LinearLayout content=new LinearLayout(requireContext());content.setOrientation(LinearLayout.VERTICAL);
-        EditText name=field(content,R.string.chat_display_name,80);
-        name.setText(member!=null ? member.getString("name") : session.displayName);
-        EditText studyGroup=field(content,R.string.chat_study_group,60);
-        if(member!=null) studyGroup.setText(member.optString("studyGroup",""));
-        CheckBox listed=new CheckBox(requireContext());listed.setText(R.string.chat_list_profile);
-        listed.setChecked(member!=null&&member.getBoolean("listed"));content.addView(listed);
-        if(member!=null){
-            String publicId=member.getString("id");
-            content.addView(line(getString(R.string.chat_id,publicId)));
-            button(content,R.string.chat_copy_id,()->copy(publicId));
-        }
-        AlertDialog dialog=new AlertDialog.Builder(requireContext()).setTitle(R.string.chat_profile).setView(content)
-                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.chat_save,null).create();
-        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(click->{
-            String value=name.getText().toString().trim();
-            if(value.isEmpty()){name.setError(getString(R.string.chat_required));return;}
-            dialog.dismiss();
-            request("profile",args("name",value,"listed",listed.isChecked(),"studyGroup",studyGroup.getText().toString().trim()),true,saved->home());
-        }));
-        dialog.show();
-    }
+
     private void copy(String value) {
         ClipboardManager clip=(ClipboardManager)requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if(clip!=null) clip.setPrimaryClip(ClipData.newPlainText(getString(R.string.chat),value));
     }
-    private void search() {
-        layout();button(body,R.string.chat_back,this::home);
-        EditText input=field(body,R.string.chat_search_hint,80);
-        LinearLayout results=new LinearLayout(requireContext());results.setOrientation(LinearLayout.VERTICAL);
-        button(body,R.string.chat_find,()->{
-            String query=input.getText().toString().trim();
-            if(query.length()<2){input.setError(getString(R.string.chat_query_short));return;}
-            request("search",args("query",query),true,result->{
+
+    private enum Panel { NONE, PROFILE, GROUP }
+
+    /** Ephemeral UI state: former search/profile/group pages all stay in the chat lobby. */
+    private final class LobbyState {
+        private final ChatLobby lobby = new ChatLobby(requireContext());
+        private final ChatLobby.Header header;
+        private final LinearLayout panelHost = column();
+        private final LinearLayout rooms = column();
+        private final LinearLayout results = column();
+        private final Runnable debounce = () -> submitSearch(false);
+        private Panel panel = Panel.NONE;
+        private JSONObject profile;
+        private boolean profileLoaded, waitingSearch;
+        private int queryRevision;
+
+        LobbyState() {
+            header = lobby.header(this::toggleProfile, this::toggleGroup, this::reload);
+            body.addView(header.view);
+            body.addView(panelHost);
+            body.addView(results);
+            body.addView(rooms);
+            panelHost.setVisibility(View.GONE);
+            results.setVisibility(View.GONE);
+            body.setFocusableInTouchMode(true);
+            body.requestFocus();
+            header.setPanels(false, false, false);
+            header.search.setOnFocusChangeListener((v, focused) -> {
+                if (focused && panel != Panel.NONE) showPanel(Panel.NONE, null);
+            });
+            header.search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+                @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                    queryRevision++;
+                    waitingSearch = false;
+                    ui.removeCallbacks(debounce);
+                    header.clear.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+                    results.removeAllViews();
+                    updateVisibleList();
+                    if (validQuery(query())) ui.postDelayed(debounce, 330);
+                }
+                @Override public void afterTextChanged(Editable text) {}
+            });
+            header.search.setOnEditorActionListener((v, action, event) -> {
+                boolean enter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER;
+                if (action != EditorInfo.IME_ACTION_SEARCH && !enter) return false;
+                if (!enter || event.getAction() == KeyEvent.ACTION_DOWN) {
+                    ui.removeCallbacks(debounce);
+                    submitSearch(true);
+                }
+                return true;
+            });
+            updateBack();
+        }
+
+        private LinearLayout column() {
+            LinearLayout layout = new LinearLayout(requireContext());
+            layout.setOrientation(LinearLayout.VERTICAL);
+            return layout;
+        }
+
+        private boolean isActive() { return lobbyState == this; }
+
+        private String query() { return header.search.getText().toString().trim(); }
+
+        private boolean validQuery(String query) {
+            return query.codePointCount(0, query.length()) >= 2;
+        }
+
+        void dispose() {
+            ui.removeCallbacks(debounce);
+            header.close();
+        }
+
+        void updateBack() {
+            if (lobbyBack != null) lobbyBack.setEnabled(panel != Panel.NONE || header.search.length() > 0);
+        }
+
+        void back() {
+            if (panel != Panel.NONE) closePanel();
+            else {
+                hideKeyboard();
+                header.search.setText("");
+            }
+        }
+
+        private void hideKeyboard() {
+            if (getContext() == null || body == null) return;
+            InputMethodManager keyboard = requireContext().getSystemService(InputMethodManager.class);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(body.getWindowToken(), 0);
+            body.requestFocus();
+        }
+
+        private void updateVisibleList() {
+            boolean searching = validQuery(query());
+            rooms.setVisibility(panel == Panel.NONE && !searching ? View.VISIBLE : View.GONE);
+            results.setVisibility(panel == Panel.NONE && searching ? View.VISIBLE : View.GONE);
+            updateBack();
+        }
+
+        private void reload() {
+            if (busy) return;
+            if (panel == Panel.NONE && validQuery(query())) submitSearch(false);
+            else loadRooms(null);
+        }
+
+        void loadRooms(Runnable after) {
+            request("list", args(), true, response -> {
+                profile = response.optJSONObject("profile");
+                profileLoaded = true;
+                JSONArray rows = response.getJSONArray("rooms");
+                rooms.removeAllViews();
+                if (rows.length() == 0) rooms.addView(lobby.empty(false));
+                for (int i=0; i<rows.length(); i++) {
+                    JSONObject row = rows.getJSONObject(i);
+                    String id = row.getString("id");
+                    String name = row.isNull("name") ? getString(R.string.chat_removed) : row.getString("name");
+                    if (i > 0) rooms.addView(lobby.divider());
+                    rooms.addView(lobby.room(name, () -> {
+                        if (busy) return;
+                        hideKeyboard();
+                        open(id, name);
+                    }));
+                }
+                if (after != null) after.run();
+            });
+        }
+
+        void onIdle() {
+            if (waitingSearch && !busy && panel == Panel.NONE) submitSearch(false);
+        }
+
+        private void submitSearch(boolean explicit) {
+            if (!isActive() || panel != Panel.NONE) return;
+            String query = query();
+            if (!validQuery(query)) {
+                if (explicit) header.search.setError(getString(R.string.chat_query_short));
+                return;
+            }
+            if (busy) { waitingSearch = true; return; }
+            waitingSearch = false;
+            final int revision = queryRevision;
+            request("search", args("query", query), true, response -> {
+                if (revision != queryRevision) return; // Ignore results for text the user already replaced.
                 results.removeAllViews();
-                JSONArray rows=result.getJSONArray("results");
-                if(rows.length()==0) results.addView(line(getString(R.string.chat_no_matches)));
-                for(int i=0;i<rows.length();i++){
-                    JSONObject item=rows.getJSONObject(i);
-                    String id=item.getString("id"),name=item.getString("name");
-                    boolean group=item.getString("type").equals("group");
-                    String studyGroup=item.optString("studyGroup","");
-                    String display=studyGroup.isEmpty()?name:getString(R.string.chat_member_row,name,studyGroup);
-                    button(results,getString(group?R.string.chat_group_result:R.string.chat_person_result,display),()->{
-                        if(group){
-                            new AlertDialog.Builder(requireContext()).setTitle(name).setMessage(R.string.chat_join_confirm)
-                                .setNegativeButton(android.R.string.cancel,null)
-                                .setPositiveButton(R.string.chat_join,(d,w)->request("join",args("id",id),true,r->open(id,name))).show();
-                        } else request("direct",args("id",id),true,r->open(r.getString("id"),name));
-                    });
+                JSONArray rows = response.getJSONArray("results");
+                if (rows.length() == 0) results.addView(lobby.summary(R.string.chat_no_matches));
+                for (int i=0; i<rows.length(); i++) {
+                    JSONObject row = rows.getJSONObject(i);
+                    String id = row.getString("id"), name = row.getString("name");
+                    boolean group = "group".equals(row.getString("type"));
+                    String studyGroup = row.optString("studyGroup", "");
+                    String display = studyGroup.isEmpty() ? name : getString(R.string.chat_member_row, name, studyGroup);
+                    String label = getString(group ? R.string.chat_group_result : R.string.chat_person_result, display);
+                    if (i > 0) results.addView(lobby.divider());
+                    results.addView(lobby.room(label, name, () -> selectSearchResult(id, name, group)));
                 }
             });
-        });
-        body.addView(results);
+            if (explicit) hideKeyboard();
+        }
+
+        private void selectSearchResult(String id, String name, boolean group) {
+            if (busy) return;
+            if (!profileLoaded) {
+                loadRooms(() -> selectSearchResult(id, name, group));
+                return;
+            }
+            hideKeyboard();
+            if (profile == null) {
+                report(R.string.chat_profile_first);
+                showProfile(false);
+                return;
+            }
+            if (group) {
+                new AlertDialog.Builder(requireContext()).setTitle(name).setMessage(R.string.chat_join_confirm)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.chat_join, (d,w) ->
+                                request("join", args("id", id), true, response -> open(id, name))).show();
+            } else request("direct", args("id", id), true, response -> open(response.getString("id"), name));
+        }
+
+        private void toggleProfile() {
+            if (panel == Panel.PROFILE) { closePanel(); return; }
+            if (busy) return;
+            report(0);
+            if (profileLoaded) showProfile(false);
+            else loadRooms(() -> showProfile(false));
+        }
+
+        private void toggleGroup() {
+            if (panel == Panel.GROUP) { closePanel(); return; }
+            if (busy) return;
+            report(0);
+            if (profileLoaded) showGroupOrProfile();
+            else loadRooms(this::showGroupOrProfile);
+        }
+
+        private void showGroupOrProfile() {
+            if (profile != null) showGroup();
+            else {
+                report(R.string.chat_profile_first);
+                showProfile(true);
+            }
+        }
+
+        private void closePanel() {
+            hideKeyboard();
+            showPanel(Panel.NONE, null);
+            if (!busy) report(0);
+            onIdle();
+        }
+
+        private void showPanel(Panel next, View content) {
+            if (next != Panel.NONE) hideKeyboard();
+            if (body.isLaidOut()) {
+                TransitionSet motion = new TransitionSet();
+                motion.addTransition(new ChangeBounds());
+                motion.addTransition(new Fade());
+                motion.setDuration(190);
+                TransitionManager.beginDelayedTransition(body, motion);
+            }
+            panel = next;
+            panelHost.removeAllViews();
+            if (content != null) panelHost.addView(content);
+            panelHost.setVisibility(content == null ? View.GONE : View.VISIBLE);
+            header.setPanels(next == Panel.GROUP, next == Panel.PROFILE, body.isLaidOut());
+            updateVisibleList();
+            if (next == Panel.NONE) onIdle();
+        }
+
+        private void showProfile(boolean thenGroup) {
+            LinearLayout form = lobby.panel(R.string.chat_profile);
+            EditText name = lobby.field(form, R.string.chat_display_name, 80);
+            EditText studyGroup = lobby.field(form, R.string.chat_study_group, 60);
+            name.setText(profile != null ? profile.optString("name") : session.displayName);
+            if (profile != null) studyGroup.setText(profile.optString("studyGroup", ""));
+            CheckBox listed = lobby.checkbox(form, R.string.chat_list_profile,
+                    profile != null && profile.optBoolean("listed"));
+            if (profile != null) {
+                String publicId = profile.optString("id", "");
+                if (!publicId.isEmpty()) {
+                    lobby.panelLabel(form, getString(R.string.chat_id, publicId));
+                    lobby.panelAction(form, R.string.chat_copy_id, false, () -> copy(publicId));
+                }
+            }
+            lobby.panelAction(form, R.string.chat_save, true, () -> {
+                if (busy) return;
+                String value = name.getText().toString().trim();
+                if (value.isEmpty()) { name.setError(getString(R.string.chat_required));return; }
+                hideKeyboard();
+                request("profile", args("name", value, "studyGroup", studyGroup.getText().toString().trim(),
+                        "listed", listed.isChecked()), true, ignored -> {
+                    // The save response contains no profile ID; get it from the normal list RPC.
+                    boolean reopenGroup = thenGroup && panel == Panel.PROFILE;
+                    profileLoaded = false;
+                    loadRooms(() -> {
+                        if (reopenGroup && panel == Panel.PROFILE && profile != null) showGroup();
+                        else if (panel == Panel.PROFILE) closePanel();
+                        if (!busy) report(R.string.chat_profile_saved);
+                    });
+                });
+            });
+            showPanel(Panel.PROFILE, form);
+        }
+
+        private void showGroup() {
+            LinearLayout form = lobby.panel(R.string.chat_create_group);
+            EditText name = lobby.field(form, R.string.chat_group_name, 80);
+            CheckBox listed = lobby.checkbox(form, R.string.chat_list_group, false);
+            lobby.panelAction(form, R.string.chat_create_group, true, () -> {
+                if (busy) return;
+                String value = name.getText().toString().trim();
+                if (value.isEmpty()) { name.setError(getString(R.string.chat_required));return; }
+                hideKeyboard();
+                request("group", args("name", value, "listed", listed.isChecked()), true,
+                        response -> open(response.getString("id"), value));
+            });
+            showPanel(Panel.GROUP, form);
+        }
     }
-    private void createGroup() {
-        layout();button(body,R.string.chat_back,this::home);
-        EditText name=field(body,R.string.chat_group_name,80);
-        CheckBox listed=new CheckBox(requireContext());listed.setText(R.string.chat_list_group);body.addView(listed);
-        button(body,R.string.chat_create_group,()->{
-            String value=name.getText().toString().trim();
-            if(value.isEmpty()){name.setError(getString(R.string.chat_required));return;}
-            request("group",args("name",value,"listed",listed.isChecked()),true,r->open(r.getString("id"),value));
-        });
-    }
+
     private int dp(float amount) { return ChatBubble.dp(requireContext(), amount); }
 
     private int theme(int attr) { return ChatBubble.token(requireContext(), attr); }
