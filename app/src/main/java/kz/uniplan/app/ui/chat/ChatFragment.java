@@ -95,7 +95,7 @@ public final class ChatFragment extends Fragment {
         if(session!=null && auth.supportsCloud()) {
             if(room==null) home(); else open(room,roomName);
         } else {
-            body.addView(line(getString(R.string.chat_sign_in)));
+            body.addView(new ChatLobby(context).empty(true));
         }
         return root;
     }
@@ -175,19 +175,28 @@ public final class ChatFragment extends Fragment {
     }
     private void home() {
         room=null;roomName=null;layout();
-        body.addView(line(getString(R.string.chat_home_help)));
-        button(body,R.string.chat_profile,()->request("list",args(),true,this::profile));
-        button(body,R.string.chat_find,()->requireProfile(this::search));
-        button(body,R.string.chat_create_group,()->requireProfile(this::createGroup));
-        button(body,R.string.chat_reload,this::home);
+        Context context = requireContext();
+        ChatLobby lobby = new ChatLobby(context);
+        body.addView(lobby.header(
+                () -> request("list", args(), true, this::profile),
+                () -> requireProfile(this::search),
+                () -> requireProfile(this::createGroup),
+                () -> { if (!busy) home(); }));
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list, new LinearLayout.LayoutParams(-1, -2));
         request("list",args(),true,result->{
             hasProfile=result.optJSONObject("profile")!=null;
             JSONArray rows=result.getJSONArray("rooms");
-            if(rows.length()==0) body.addView(line(getString(R.string.chat_empty)));
+            if(rows.length()==0) {
+                list.addView(lobby.empty(false));
+                return;
+            }
             for(int i=0;i<rows.length();i++){
                 JSONObject item=rows.getJSONObject(i);
-                String id=item.getString("id"),name=item.optString("name",getString(R.string.chat));
-                button(body,name,()->open(id,name));
+                String id=item.getString("id");
+                String name=item.isNull("name") ? getString(R.string.chat_removed) : item.getString("name");
+                list.addView(lobby.room(name, () -> open(id,name)));
             }
         });
     }

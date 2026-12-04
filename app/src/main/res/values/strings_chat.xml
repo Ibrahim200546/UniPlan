@@ -49,4 +49,9 @@
     <string name="chat_member_row">%1$s · %2$s</string>
     <string name="chat_study_group">Оқу тобы (міндетті емес)</string>
     <string name="chat_menu">Әңгіме мәзірі</string>
+    <string name="chat_lobby_title">Әңгімелер</string>
+    <string name="chat_lobby_subtitle">Жеке хабарламалар мен топтар</string>
+    <string name="chat_lobby_search">Адамды немесе топты іздеу</string>
+    <string name="chat_lobby_empty">Әзірге әңгіме жоқ</string>
+    <string name="chat_lobby_empty_detail">Алғашқы хабарламаны жіберу үшін адамды табыңыз немесе топ құрыңыз.</string>
 </resources>
