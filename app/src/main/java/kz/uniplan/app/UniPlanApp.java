@@ -9,6 +9,7 @@ import kz.uniplan.app.data.files.NoteFiles;
 import kz.uniplan.app.util.SettingsStore;
 public final class UniPlanApp extends Application {
     private AuthRepository auth;
+    private kz.uniplan.app.push.ChatPush push;
     private StudyRepository data;
     private NoteFiles files;
     private SettingsStore preferences;
@@ -17,6 +18,7 @@ public final class UniPlanApp extends Application {
         super.onCreate();
         preferences=new SettingsStore(this); preferences.apply();
         auth=AuthProvider.create(this);
+        push=new kz.uniplan.app.push.ChatPush(this,auth);
         data=new StudyRepository(AppDatabase.get(this),auth);
         if(auth.supportsCloud()) {
             kz.uniplan.app.data.auth.SupabaseHttp http=new kz.uniplan.app.data.auth.SupabaseHttp(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_PUBLISHABLE_KEY);
@@ -29,6 +31,7 @@ public final class UniPlanApp extends Application {
     }
     public static UniPlanApp get(Context context) { return (UniPlanApp)context.getApplicationContext(); }
     public AuthRepository auth() { return auth; }
+    public kz.uniplan.app.push.ChatPush chatPush() { return push; }
     public StudyRepository data() { return data; }
     public NoteFiles files() { return files; }
     public SettingsStore prefs() { return preferences; }

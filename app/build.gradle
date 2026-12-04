@@ -7,8 +7,24 @@ def configuredValue = { String property, String environment, String fallback ->
 }
 def projectUrl = configuredValue('supabaseUrl','SUPABASE_URL',cloudConfig.getProperty('url',''))
 def publicKey = configuredValue('supabasePublishableKey','SUPABASE_PUBLISHABLE_KEY',cloudConfig.getProperty('publishableKey',''))
+// Public Firebase Android app options only; service-account credentials stay on the server.
+def pushOptions = [
+    FCM_APP_ID: configuredValue('uniplanFcmAppId','UNIPLAN_FCM_APP_ID',''),
+    FCM_API_KEY: configuredValue('uniplanFcmApiKey','UNIPLAN_FCM_API_KEY',''),
+    FCM_SENDER_ID: configuredValue('uniplanFcmSenderId','UNIPLAN_FCM_SENDER_ID',''),
+    FCM_PROJECT_ID: configuredValue('uniplanFcmProjectId','UNIPLAN_FCM_PROJECT_ID','')
+]
+if (pushOptions.values().any { it } && (!pushOptions.values().every { it }
+        || !(pushOptions.FCM_SENDER_ID ==~ /[0-9]{5,20}/)
+        || !(pushOptions.FCM_APP_ID ==~ /1:[0-9]+:android:[a-fA-F0-9]+/)
+        || !pushOptions.FCM_APP_ID.startsWith("1:" + pushOptions.FCM_SENDER_ID + ":")
+        || !(pushOptions.FCM_PROJECT_ID ==~ /[a-z0-9-]{6,40}/)
+        || !(pushOptions.FCM_API_KEY ==~ /AIza[A-Za-z0-9_-]{30,50}/))) {
+    throw new GradleException('Set all four valid public UNIPLAN_FCM_* Android options or leave all empty.')
+}
 
-// Supabase and Demo have no dependency on Firebase. Apply processing only when
+
+// The legacy Firebase Auth flavor uses Google Services. Apply processing only when
 // the user supplies the REAL configuration, never a generated placeholder.
 def firebaseConfig = file('src/firebase/google-services.json')
 if (firebaseConfig.exists()) {
@@ -30,6 +46,7 @@ android {
         versionName providers.gradleProperty('releaseVersion').getOrElse(rootProject.file('config/version.txt').text.trim())
         buildConfigField 'String', 'SUPABASE_URL', groovy.json.JsonOutput.toJson(projectUrl)
         buildConfigField 'String', 'SUPABASE_PUBLISHABLE_KEY', groovy.json.JsonOutput.toJson(publicKey)
+        pushOptions.each { name, value -> buildConfigField 'String', name, groovy.json.JsonOutput.toJson(value) }
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         javaCompileOptions { annotationProcessorOptions { arguments += ['room.schemaLocation': "$projectDir/schemas".toString()] } }
     }
@@ -97,7 +114,8 @@ dependencies {
     implementation 'org.jsoup:jsoup:1.24.1'
     annotationProcessor 'androidx.room:room-compiler:2.8.4'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
-    firebaseImplementation platform('com.google.firebase:firebase-bom:34.4.0')
+    implementation platform('com.google.firebase:firebase-bom:34.4.0')
+    implementation 'com.google.firebase:firebase-messaging'
     firebaseImplementation 'com.google.firebase:firebase-auth'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'

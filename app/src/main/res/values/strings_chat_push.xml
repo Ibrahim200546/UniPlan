@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_push_channel">Чат хабарландырулары</string>
+    <string name="chat_push_received">Жаңа хабарлама бар</string>
+    <string name="chat_push_enable">Чат хабарландыруларын қосу</string>
+    <string name="chat_push_disable">Чат хабарландыруларын өшіру</string>
+    <string name="chat_push_pending">Хабарландыру әлі қосылмады · бас тарту</string>
+</resources>
