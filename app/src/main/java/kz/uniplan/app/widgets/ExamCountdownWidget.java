@@ -7,7 +7,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import kz.uniplan.app.UniPlanApp;
 
-public final class ExamCountdownWidget extends AppWidgetProvider {
+public class ExamCountdownWidget extends AppWidgetProvider {
     public static final String OPEN_EXAMS = "openExams";
     static final String REFRESH = "kz.uniplan.app.widget.EXAM_REFRESH";
 
