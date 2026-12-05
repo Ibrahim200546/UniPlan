@@ -17,4 +17,6 @@
     <string name="widget_exam_empty">Предстоящих экзаменов нет</string>
     <string name="widget_exam_unavailable">Расписание экзаменов недоступно</string>
     <string name="widget_exam_days">%1$d дн. %2$d ч.</string>
+    <string name="widget_exam_rings_title">Круговой таймер экзамена</string>
+    <string name="widget_exam_rings_description">Дни, часы, минуты и секунды до ближайшего экзамена в круговых индикаторах</string>
 </resources>

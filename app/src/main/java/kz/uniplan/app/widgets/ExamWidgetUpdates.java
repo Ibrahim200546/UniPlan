@@ -28,7 +28,7 @@ public final class ExamWidgetUpdates {
     private final UniPlanApp app;
     private final AppWidgetManager manager;
     private final AlarmManager alarms;
-    private final ComponentName component;
+    private final ComponentName component, ringsComponent;
     private final SharedPreferences.OnSharedPreferenceChangeListener examListener = (prefs, key) -> refresh();
     private final SharedPreferences.OnSharedPreferenceChangeListener appearanceListener = (prefs, key) -> {
         if (key == null || "language".equals(key) || "theme".equals(key) || key.startsWith("appearance_")) refresh();
@@ -44,6 +44,7 @@ public final class ExamWidgetUpdates {
         manager = AppWidgetManager.getInstance(app);
         alarms = app.getSystemService(AlarmManager.class);
         component = new ComponentName(app, ExamCountdownWidget.class);
+        ringsComponent = new ComponentName(app, ExamRingsWidget.class);
         app.getSharedPreferences(ExamStore.PREFERENCES, Context.MODE_PRIVATE)
                 .registerOnSharedPreferenceChangeListener(examListener);
         app.getSharedPreferences("device_settings", Context.MODE_PRIVATE)
@@ -58,7 +59,8 @@ public final class ExamWidgetUpdates {
     void refresh() {
         if (manager == null) return;
         int[] ids = manager.getAppWidgetIds(component);
-        if (ids.length == 0) { cancel(); return; }
+        int[] ringIds = manager.getAppWidgetIds(ringsComponent);
+        if (ids.length == 0 && ringIds.length == 0) { cancel(); return; }
         Instant now = Instant.now();
         AuthRepository.Session session = app.auth().current();
         ExamSchedule.Exam next = null;
@@ -87,10 +89,21 @@ public final class ExamWidgetUpdates {
             manager.updateAppWidget(id, view);
         }
 
+        for (int id : ringIds) {
+            RemoteViews view = ScheduleWidgetViews.examRings(localized, palette, night, open, next,
+                    status, now, SystemClock.elapsedRealtime());
+            manager.updateAppWidget(id, view);
+        }
+
         if (next == null) {
             cancel();
         } else if (alarms != null) {
-            long when = refreshAt(now, next.start()).toEpochMilli();
+            Instant refresh = refreshAt(now, next.start());
+            if (ringIds.length != 0) {
+                Instant ringRefresh = refreshRingsAt(now, next.start());
+                if (ringRefresh.isBefore(refresh)) refresh = ringRefresh;
+            }
+            long when = refresh.toEpochMilli();
             // Launcher ticking handles seconds; this inexact hint refreshes day/hour text and switches exams.
             alarms.set(AlarmManager.RTC, when, refreshIntent(PendingIntent.FLAG_UPDATE_CURRENT));
         }
@@ -101,6 +114,13 @@ public final class ExamWidgetUpdates {
         if (remaining < 86_400_000L) return exam;
         // The displayed hours are floored; refresh immediately after crossing the next whole hour.
         return now.plusMillis(remaining % 3_600_000L + 1);
+    }
+
+    static Instant refreshRingsAt(Instant now, Instant exam) {
+        long remaining = exam.toEpochMilli() - now.toEpochMilli();
+        // Best effort, never a wake-up/exact alarm. Render snapshots less often while far away.
+        long step = remaining <= 3_600_000L ? 60_000L : 300_000L;
+        return now.plusMillis(Math.min(remaining, (remaining - 1) % step + 1));
     }
 
     private PendingIntent refreshIntent(int flags) {

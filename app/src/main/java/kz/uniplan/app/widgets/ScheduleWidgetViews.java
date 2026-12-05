@@ -153,6 +153,49 @@ final class ScheduleWidgetViews {
         return view;
     }
 
+    static RemoteViews examRings(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                           ExamSchedule.Exam exam, int status, Instant now, long elapsed) {
+        Colors colors = Colors.from(palette, Build.VERSION.SDK_INT >= 31, night);
+        RemoteViews view = card(context, colors, night, open, R.layout.widget_exam_rings, R.string.widget_exam_title);
+        view.setTextColor(R.id.widget_exam_subject, colors.ink());
+        view.setTextColor(R.id.widget_exam_date, colors.muted());
+        view.setTextColor(R.id.widget_exam_clock, colors.title());
+        boolean active = exam != null && exam.start().isAfter(now);
+        view.setViewVisibility(R.id.widget_exam_rings, active ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.widget_exam_date, active ? View.VISIBLE : View.GONE);
+        long until = active ? exam.start().toEpochMilli() - now.toEpochMilli() : 0;
+        boolean ticking = until > 0 && until < 86_400_000L;
+        view.setChronometerCountDown(R.id.widget_exam_clock, true);
+        view.setChronometer(R.id.widget_exam_clock, elapsed + Math.max(0, until), null, ticking);
+        view.setViewVisibility(R.id.widget_exam_clock, ticking ? View.VISIBLE : View.GONE);
+        if (!active) {
+            view.setTextViewText(R.id.widget_exam_subject, context.getString(status));
+            return view;
+        }
+
+        int[] faces = {R.id.widget_ring_days, R.id.widget_ring_hours, R.id.widget_ring_minutes, R.id.widget_ring_seconds};
+        int[] labels = {R.id.widget_ring_days_label, R.id.widget_ring_hours_label, R.id.widget_ring_minutes_label, R.id.widget_ring_seconds_label};
+        int[] names = {R.string.exam_days, R.string.exam_hours, R.string.exam_minutes, R.string.exam_seconds};
+        int[] scales = {30, 24, 60, 60};
+        ExamSchedule.Remaining t = ExamSchedule.Remaining.until(now, exam.start());
+        long[] values = {t.days(), t.hours(), t.minutes(), t.seconds()};
+        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+        for (int i = 0; i < faces.length; i++) {
+            String number = String.format(locale, "%02d", values[i]);
+            String unit = context.getString(names[i]);
+            view.setImageViewBitmap(faces[i], ExamRingGraphic.draw(number, values[i], scales[i], colors.card(), colors.title()));
+            view.setContentDescription(faces[i], context.getString(R.string.exam_count_unit, unit, number));
+            view.setTextViewText(labels[i], unit);
+            view.setTextColor(labels[i], colors.muted());
+        }
+        String when = DateTimeFormatter.ofPattern("d MMM, HH:mm", locale)
+                .format(exam.start().atOffset(ExamSchedule.CAMPUS_OFFSET));
+        String room = shortRoom(exam.room());
+        view.setTextViewText(R.id.widget_exam_date, room.isEmpty() ? when : when + " · " + room);
+        view.setTextViewText(R.id.widget_exam_subject, exam.title());
+        return view;
+    }
+
     private interface WidgetRenderer {
         RemoteViews render(int widthDp, int heightDp);
     }
