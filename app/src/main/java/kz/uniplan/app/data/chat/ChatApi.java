@@ -39,10 +39,12 @@ public final class ChatApi {
     public static final class Failure extends IOException {
         public final boolean missingBackend;
         public final boolean unavailable;
+        public final boolean accessDenied;
         Failure(int status,String code) {
             super("Chat request failed");
             missingBackend=status==404 && ("PGRST202".equals(code) || "42883".equals(code));
-            unavailable=status==400 || status==403 || status==409;
+            accessDenied=status==401 || status==403 || "42501".equals(code);
+            unavailable=accessDenied || status==400 || status==409;
         }
     }
 }

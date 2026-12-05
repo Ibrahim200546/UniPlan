@@ -63,9 +63,16 @@ public final class MainActivity extends BaseActivity {
         });
         app.auth().session().observe(this,current->{ if(current!=session) redirect(); });
         if(state==null&&getIntent().getBooleanExtra("openSchedule",false))binding.bottomNav.setSelectedItemId(R.id.scheduleFragment);
+        if(state==null&&getIntent().getBooleanExtra(kz.uniplan.app.widgets.ExamCountdownWidget.OPEN_EXAMS,false)) {
+            binding.bottomNav.setSelectedItemId(R.id.scheduleFragment);
+            nav.navigate(R.id.examsFragment);
+        }
         String pushEndpoint=getIntent().getStringExtra(kz.uniplan.app.push.ChatPush.OPEN_ENDPOINT);
         getIntent().removeExtra(kz.uniplan.app.push.ChatPush.OPEN_ENDPOINT);
         if(state==null && app.chatPush().canOpen(pushEndpoint)) nav.navigate(R.id.chatFragment);
+    }
+    @Override protected boolean showsAppUpdates() {
+        return !redirected && UniPlanApp.get(this).auth().current() != null;
     }
     @Override protected void onResume() {
         super.onResume();

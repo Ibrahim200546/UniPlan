@@ -12,4 +12,9 @@
     <string name="widget_column_time">Время</string>
     <string name="widget_column_subject">Предмет</string>
     <string name="widget_column_room">Ауд.</string>
+    <string name="widget_exam_title">Ближайший экзамен</string>
+    <string name="widget_exam_description">Обратный отсчёт до ближайшего экзамена</string>
+    <string name="widget_exam_empty">Предстоящих экзаменов нет</string>
+    <string name="widget_exam_unavailable">Расписание экзаменов недоступно</string>
+    <string name="widget_exam_days">%1$d дн. %2$d ч.</string>
 </resources>
