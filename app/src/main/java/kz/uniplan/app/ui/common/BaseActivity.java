@@ -18,10 +18,11 @@ public abstract class BaseActivity extends AppCompatActivity {
         if(appearanceRoot instanceof ViewGroup){ViewGroup content=(ViewGroup)appearanceRoot;for(int index=0;index<content.getChildCount();index++)Appearance.applyRoot(content.getChildAt(index));}
         if(appearanceRoot!=null){appearanceListener=()->Appearance.applyActivity(this);appearanceRoot.getViewTreeObserver().addOnGlobalLayoutListener(appearanceListener);Appearance.applyActivity(this);}
     }
-    @Override protected void onStart() { super.onStart(); lifecycle("onStart"); }
-    @Override protected void onResume() { super.onResume(); lifecycle("onResume"); kz.uniplan.app.update.AppUpdates.resume(this); }
-    @Override protected void onPause() { lifecycle("onPause"); super.onPause(); }
-    @Override protected void onStop() { lifecycle("onStop"); super.onStop(); }
+    @Override protected void onStart() { super.onStart(); lifecycle("onStart"); kz.uniplan.app.update.AppUpdates.started(); }
+    @Override protected void onResume() { super.onResume(); lifecycle("onResume"); kz.uniplan.app.update.AppUpdates.resume(this, showsAppUpdates()); }
+    protected boolean showsAppUpdates() { return false; }
+    @Override protected void onPause() { lifecycle("onPause"); kz.uniplan.app.update.AppUpdates.paused(this); super.onPause(); }
+    @Override protected void onStop() { lifecycle("onStop"); kz.uniplan.app.update.AppUpdates.stopped(); super.onStop(); }
     @Override protected void onRestart() { super.onRestart(); lifecycle("onRestart"); }
     private void detachAppearance(){if(appearanceRoot!=null&&appearanceListener!=null&&appearanceRoot.getViewTreeObserver().isAlive())appearanceRoot.getViewTreeObserver().removeOnGlobalLayoutListener(appearanceListener);appearanceRoot=null;appearanceListener=null;}
     @Override protected void onDestroy() { detachAppearance(); lifecycle("onDestroy"); super.onDestroy(); }

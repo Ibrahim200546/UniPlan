@@ -48,6 +48,7 @@ public final class AuthActivity extends BaseActivity {
                 Intent intent=new Intent(this,MainActivity.class);
                 Bundle extras=new Bundle(); extras.putString("greeting",session.displayName); intent.putExtras(extras);
                 intent.putExtra("openSchedule",getIntent().getBooleanExtra("openSchedule",false));
+                intent.putExtra(kz.uniplan.app.widgets.ExamCountdownWidget.OPEN_EXAMS,getIntent().getBooleanExtra(kz.uniplan.app.widgets.ExamCountdownWidget.OPEN_EXAMS,false));
                 String pushEndpoint=getIntent().getStringExtra(kz.uniplan.app.push.ChatPush.OPEN_ENDPOINT);
                 if(pushEndpoint!=null) intent.putExtra(kz.uniplan.app.push.ChatPush.OPEN_ENDPOINT,pushEndpoint);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);

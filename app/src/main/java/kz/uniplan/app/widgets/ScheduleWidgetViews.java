@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import kz.uniplan.app.R;
+import kz.uniplan.app.domain.exams.ExamSchedule;
 import kz.uniplan.app.util.AppearancePalette;
 
 /** Builds launcher-safe RemoteViews. The renderer has no account or database access. */
@@ -113,6 +114,43 @@ final class ScheduleWidgetViews {
         return sizedViews(options, MIN_TODAY_WIDTH,
                 (width, height) -> today(context, palette, night, open, snapshot, status,
                         wide(width) || (height < MIN_WIDGET_HEIGHT && width >= MIN_TODAY_WIDTH), height));
+    }
+
+    static RemoteViews examForOptions(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                      ExamSchedule.Exam exam, int status, Instant now, long elapsed, Bundle options) {
+        return sizedViews(options, MIN_NEXT_WIDTH,
+                (width, height) -> exam(context, palette, night, open, exam, status, now, elapsed, height));
+    }
+
+    private static RemoteViews exam(Context context, AppearancePalette palette, boolean night, PendingIntent open,
+                                    ExamSchedule.Exam exam, int status, Instant now, long elapsed, int heightDp) {
+        Colors colors = Colors.from(palette, Build.VERSION.SDK_INT >= 31, night);
+        RemoteViews view = card(context, colors, night, open, R.layout.widget_exam_countdown, R.string.widget_exam_title);
+        fitShortHost(context, view, heightDp, 8);
+        view.setTextColor(R.id.widget_exam_clock, colors.title());
+        view.setTextColor(R.id.widget_exam_remaining, colors.title());
+        view.setTextColor(R.id.widget_exam_subject, colors.ink());
+        view.setTextColor(R.id.widget_exam_date, colors.muted());
+        long until = exam == null ? 0 : exam.start().toEpochMilli() - now.toEpochMilli();
+        boolean ticking = until > 0 && until < 86_400_000L;
+        view.setChronometerCountDown(R.id.widget_exam_clock, true);
+        view.setChronometer(R.id.widget_exam_clock, elapsed + Math.max(0, until), null, ticking);
+        view.setViewVisibility(R.id.widget_exam_clock, ticking ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.widget_exam_remaining, until >= 86_400_000L ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.widget_exam_date, until > 0 ? View.VISIBLE : View.GONE);
+        if (until <= 0) {
+            view.setTextViewText(R.id.widget_exam_subject, context.getString(status));
+        } else {
+            Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+            view.setTextViewText(R.id.widget_exam_subject, exam.title());
+            view.setTextViewText(R.id.widget_exam_remaining, context.getString(R.string.widget_exam_days,
+                    until / 86_400_000L, until / 3_600_000L % 24));
+            String when = DateTimeFormatter.ofPattern("d MMM, HH:mm", locale)
+                    .format(exam.start().atOffset(ExamSchedule.CAMPUS_OFFSET));
+            String room = shortRoom(exam.room());
+            view.setTextViewText(R.id.widget_exam_date, room.isEmpty() ? when : when + " · " + room);
+        }
+        return view;
     }
 
     private interface WidgetRenderer {

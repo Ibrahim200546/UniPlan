@@ -27,6 +27,7 @@ public final class UniPlanApp extends Application {
         files=new NoteFiles(this,auth);
         reminders=new kz.uniplan.app.notifications.LessonReminders(this);
         kz.uniplan.app.widgets.ScheduleWidgets.initialize(this);
+        kz.uniplan.app.widgets.ExamWidgetUpdates.initialize(this);
         kz.uniplan.app.notifications.FirstLessonAlarm.watchSignOut(this);
     }
     public static UniPlanApp get(Context context) { return (UniPlanApp)context.getApplicationContext(); }

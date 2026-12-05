@@ -12,4 +12,9 @@
     <string name="widget_column_time">Уақыт</string>
     <string name="widget_column_subject">Пән</string>
     <string name="widget_column_room">Ауд.</string>
+    <string name="widget_exam_title">Келесі емтихан</string>
+    <string name="widget_exam_description">Ең жақын емтиханға дейінгі уақыт</string>
+    <string name="widget_exam_empty">Алда емтихан жоқ</string>
+    <string name="widget_exam_unavailable">Емтихан кестесі қолжетімсіз</string>
+    <string name="widget_exam_days">%1$d күн %2$d сағ</string>
 </resources>

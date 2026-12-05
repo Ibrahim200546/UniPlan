@@ -1,4 +1,4 @@
-package kz.uniplan.app.ui.exams;
+package kz.uniplan.app.data.exams;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -10,14 +10,15 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-final class ExamStore {
+public final class ExamStore {
+    public static final String PREFERENCES = "exam_schedule";
     private final SharedPreferences local;
     private final String owner;
-    ExamStore(Context context, String owner) {
-        local = context.getSharedPreferences("exam_schedule", Context.MODE_PRIVATE);
+    public ExamStore(Context context, String owner) {
+        local = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
         this.owner = owner;
     }
-    List<Exam> read() {
+    public List<Exam> read() {
         String json = local.getString(owner, "[]");
         List<Exam> exams = new ArrayList<>();
         try {
@@ -32,7 +33,7 @@ final class ExamStore {
         }
         return List.copyOf(exams);
     }
-    void write(List<Exam> exams) {
+    public void write(List<Exam> exams) {
         JSONArray rows = new JSONArray();
         try {
             for (Exam exam : exams) {
