@@ -5,6 +5,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -29,6 +31,8 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
@@ -49,12 +53,17 @@ import kz.uniplan.app.UniPlanApp;
 import kz.uniplan.app.data.auth.AuthRepository;
 import kz.uniplan.app.data.chat.ChatApi;
 import kz.uniplan.app.data.chat.ChatMemory;
+import kz.uniplan.app.data.chat.ChatPhotos;
 
 /** No messages or search results are persisted on the device. */
 public final class ChatFragment extends Fragment {
     private interface Result { void accept(JSONObject value) throws JSONException; }
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private ExecutorService worker, pageWorker;
+    private ExecutorService worker, pageWorker, wallpaperWorker, avatarWorker;
+    private ImageView wallpaper;
+    private String pickerUid, pickerRoom;
+    private final ActivityResultLauncher<String> photoPicker =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), this::pickedPhoto);
     private static final ChatMemory memory = new ChatMemory();
     private static AuthRepository observedAuth;
     private static final Observer<AuthRepository.Session> forgetOnAuthChange =
@@ -95,6 +104,8 @@ public final class ChatFragment extends Fragment {
         api=new ChatApi(auth);
         worker=Executors.newSingleThreadExecutor();
         pageWorker=Executors.newSingleThreadExecutor();
+        wallpaperWorker=Executors.newSingleThreadExecutor();
+        avatarWorker=Executors.newSingleThreadExecutor();
         LinearLayout root=new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         conversationHeader = new LinearLayout(context);
@@ -107,8 +118,17 @@ public final class ChatFragment extends Fragment {
         status.setVisibility(View.GONE);
         root.addView(status);
 
+        FrameLayout chatViewport = new FrameLayout(context);
+        wallpaper = new ImageView(context);
+        wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        wallpaper.setImageAlpha(75); // Retain contrast for text outside the message bubbles.
+        wallpaper.setBackgroundColor(surface());
+        wallpaper.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        wallpaper.setVisibility(View.GONE);
+        chatViewport.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
         scroller=new ScrollView(context);
-        root.addView(scroller,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
+        chatViewport.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(chatViewport,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
         body=new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         int padding=Math.round(16*getResources().getDisplayMetrics().density);
@@ -119,7 +139,10 @@ public final class ChatFragment extends Fragment {
         composer.setOrientation(LinearLayout.VERTICAL);
         composer.setVisibility(View.GONE);
         root.addView(composer, new LinearLayout.LayoutParams(-1, -2));
-        if(state!=null){room=state.getString("room");roomName=state.getString("roomName");}
+        if(state!=null){
+            room=state.getString("room");roomName=state.getString("roomName");
+            pickerUid=state.getString("chatPickerUid");pickerRoom=state.getString("chatPickerRoom");
+        }
         if(session!=null && auth.supportsCloud()) {
             if(room==null) home(); else open(room,roomName);
         } else {
@@ -140,6 +163,7 @@ public final class ChatFragment extends Fragment {
 
     @Override public void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);out.putString("room",room);out.putString("roomName",roomName);
+        out.putString("chatPickerUid",pickerUid);out.putString("chatPickerRoom",pickerRoom);
     }
     @Override public void onResume() {
         super.onResume();
@@ -150,7 +174,9 @@ public final class ChatFragment extends Fragment {
     @Override public void onDestroyView() {
         clearLobby();
         lobbyBack = null;
-        worker.shutdownNow();pageWorker.shutdownNow();ui.removeCallbacksAndMessages(null);
+        worker.shutdownNow();pageWorker.shutdownNow();wallpaperWorker.shutdownNow();avatarWorker.shutdownNow();
+        ui.removeCallbacksAndMessages(null);
+        wallpaper=null;
         body=null;status=null;messages=null;scroller=null;compose=null;composer=null;conversationHeader=null;
         busy=false;pageLoading=false;generation++;super.onDestroyView();
     }
@@ -164,6 +190,7 @@ public final class ChatFragment extends Fragment {
         clearLobby();
         busy=false;pageLoading=false;generation++;
         body.removeAllViews();
+        showWallpaper(null);
         body.setFocusableInTouchMode(false);
         body.setPadding(dp(16), dp(16), dp(16), dp(16));
         report(0);
@@ -287,6 +314,8 @@ public final class ChatFragment extends Fragment {
         private boolean profileLoaded, waitingSearch;
         private int queryRevision;
         private View searchLoading;
+        private ImageView ownPortrait;
+        private Bitmap avatar;
 
         LobbyState() {
             header = lobby.header(this::toggleProfile, this::toggleGroup, this::reload);
@@ -518,6 +547,24 @@ public final class ChatFragment extends Fragment {
 
         private void showProfile(boolean thenGroup) {
             LinearLayout form = lobby.panel(R.string.chat_profile);
+            ownPortrait = portrait(64);
+            LinearLayout.LayoutParams portraitSize = new LinearLayout.LayoutParams(dp(64), dp(64));
+            portraitSize.topMargin = dp(10);
+            form.addView(ownPortrait, portraitSize);
+            updateAvatar(avatar);
+            if (profile != null) {
+                lobby.panelLabel(form, getString(R.string.chat_photo_visibility));
+                lobby.panelAction(form, R.string.chat_photo_choose, false, () -> choosePhoto(null));
+                lobby.panelAction(form, R.string.chat_photo_remove, false, () ->
+                        new AlertDialog.Builder(requireContext())
+                                .setMessage(R.string.chat_photo_remove_confirm)
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .setPositiveButton(R.string.chat_photo_remove, (d, w) -> changeAvatar(null))
+                                .show());
+                loadAvatar(ownPortrait, null, this);
+            } else {
+                lobby.panelLabel(form, getString(R.string.chat_photo_requires_profile));
+            }
             EditText name = lobby.field(form, R.string.chat_display_name, 80);
             EditText studyGroup = lobby.field(form, R.string.chat_study_group, 60);
             name.setText(profile != null ? profile.optString("name") : session.displayName);
@@ -552,6 +599,20 @@ public final class ChatFragment extends Fragment {
             showPanel(Panel.PROFILE, form);
         }
 
+        private void updateAvatar(Bitmap bitmap) {
+            avatar = bitmap;
+            if (ownPortrait == null) return;
+            if (bitmap != null) {
+                ownPortrait.setImageTintList(null);
+                ownPortrait.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                ownPortrait.setImageBitmap(bitmap);
+            } else {
+                ownPortrait.setImageResource(R.drawable.ic_profile);
+                ownPortrait.setImageTintList(ColorStateList.valueOf(ink()));
+                ownPortrait.setScaleType(ImageView.ScaleType.CENTER);
+            }
+        }
+
         private void showGroup() {
             LinearLayout form = lobby.panel(R.string.chat_create_group);
             EditText name = lobby.field(form, R.string.chat_group_name, 80);
@@ -566,6 +627,138 @@ public final class ChatFragment extends Fragment {
             });
             showPanel(Panel.GROUP, form);
         }
+    }
+
+    private boolean photoSessionActive(AuthRepository.Session expected) {
+        return body != null && auth.current() == expected && expected != null;
+    }
+
+    private void choosePhoto(String roomId) {
+        if (!photoSessionActive(session)) return;
+        pickerUid = session.uid;
+        pickerRoom = roomId;
+        try {
+            photoPicker.launch("image/*");
+        } catch (android.content.ActivityNotFoundException failure) {
+            pickerUid = null;pickerRoom = null;
+            report(R.string.chat_photo_error);
+        }
+    }
+
+    private void pickedPhoto(Uri uri) {
+        String uid = pickerUid, roomId = pickerRoom;
+        pickerUid = null;pickerRoom = null;
+        if (uri == null || !photoSessionActive(session) || !session.uid.equals(uid)) return;
+        if (roomId == null) changeAvatar(uri);
+        else changeWallpaper(roomId, uri);
+    }
+
+    private void showWallpaper(Bitmap bitmap) {
+        if (wallpaper == null) return;
+        wallpaper.setImageBitmap(bitmap);
+        wallpaper.setVisibility(bitmap == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void readWallpaper(String roomId) {
+        Context context = requireContext().getApplicationContext();
+        AuthRepository.Session expected = session;
+        wallpaperWorker.execute(() -> {
+            Bitmap bitmap = ChatPhotos.wallpaper(context, expected.uid, roomId);
+            ui.post(() -> {
+                if (photoSessionActive(expected) && roomId.equals(room)) showWallpaper(bitmap);
+                else if (bitmap != null) bitmap.recycle();
+            });
+        });
+    }
+
+    private void changeWallpaper(String roomId, Uri chosen) {
+        if (!photoSessionActive(session)) return;
+        Context context = requireContext().getApplicationContext();
+        AuthRepository.Session expected = session;
+        AuthRepository repository = auth;
+        wallpaperWorker.execute(() -> {
+            Bitmap bitmap = null;
+            boolean failed = false;
+            try {
+                if (repository.current() != expected) return;
+                byte[] jpeg = chosen == null ? null
+                        : ChatPhotos.picked(context.getContentResolver(), chosen, ChatPhotos.Kind.WALLPAPER);
+                if (repository.current() != expected) return;
+                ChatPhotos.saveWallpaper(context, expected.uid, roomId, jpeg);
+                if (jpeg != null) bitmap = ChatPhotos.wallpaper(context, expected.uid, roomId);
+            } catch (Exception invalid) { failed = true; }
+            Bitmap image = bitmap;
+            boolean error = failed;
+            ui.post(() -> {
+                if (photoSessionActive(expected) && roomId.equals(room)) {
+                    if (error) report(R.string.chat_photo_error);
+                    else showWallpaper(image);
+                } else if (image != null) image.recycle();
+            });
+        });
+    }
+
+    private void changeAvatar(Uri chosen) {
+        if (!photoSessionActive(session)) return;
+        Context context = requireContext().getApplicationContext();
+        AuthRepository.Session expected = session;
+        ChatApi client = api;
+        avatarWorker.execute(() -> {
+            Bitmap bitmap = null;
+            boolean failed = false;
+            try {
+                byte[] jpeg = chosen == null ? null
+                        : ChatPhotos.picked(context.getContentResolver(), chosen, ChatPhotos.Kind.AVATAR);
+                client.photo(expected, "set", null, jpeg);
+                bitmap = ChatPhotos.avatar(jpeg);
+            } catch (Exception invalid) { failed = true; }
+            Bitmap image = bitmap;
+            boolean error = failed;
+            ui.post(() -> {
+                if (!photoSessionActive(expected) || lobbyState == null) {
+                    if (image != null) image.recycle();
+                    return;
+                }
+                if (error) report(R.string.chat_photo_error);
+                else {
+                    lobbyState.updateAvatar(image);
+                    report(R.string.chat_photo_saved);
+                }
+            });
+        });
+    }
+
+    private void loadAvatar(ImageView image, String roomId, LobbyState profileOwner) {
+        AuthRepository.Session expected = session;
+        ChatApi client = api;
+        avatarWorker.execute(() -> {
+            Bitmap bitmap;
+            try { bitmap = ChatPhotos.avatar(client.photo(expected, roomId == null ? "self" : "peer", roomId, null)); }
+            catch (Exception unavailable) { return; } // Normal chat works if photos aren't provisioned.
+            ui.post(() -> {
+                if (!photoSessionActive(expected) || (roomId != null &&
+                        (!roomId.equals(room) || !image.isAttachedToWindow()))
+                        || (profileOwner != null && lobbyState != profileOwner)) {
+                    if (bitmap != null) bitmap.recycle();
+                    return;
+                }
+                if (profileOwner != null) profileOwner.updateAvatar(bitmap);
+                else {
+                    image.setImageBitmap(bitmap);
+                    image.setVisibility(bitmap == null ? View.GONE : View.VISIBLE);
+                }
+            });
+        });
+    }
+
+    private ImageView portrait(int size) {
+        ImageView image = new ImageView(requireContext());
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackground(ChatBubble.shape(requireContext(),
+                theme(com.google.android.material.R.attr.colorPrimaryContainer), size / 2));
+        image.setClipToOutline(true);
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return image;
     }
 
     private int dp(float amount) { return ChatBubble.dp(requireContext(), amount); }
@@ -615,6 +808,10 @@ public final class ChatFragment extends Fragment {
         row.setBackgroundColor(surface());
         row.addView(action(R.drawable.ic_back, R.string.chat_back, Color.TRANSPARENT, ink(), this::home),
                 new LinearLayout.LayoutParams(dp(48), dp(48)));
+        ImageView peerPhoto = portrait(40);
+        peerPhoto.setVisibility(View.GONE);
+        row.addView(peerPhoto, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        loadAvatar(peerPhoto, id, null);
         TextView title = ChatBubble.text(context, name, 18, ink());
         title.setTypeface(null, Typeface.BOLD);
         title.setMaxLines(2);
@@ -627,8 +824,13 @@ public final class ChatFragment extends Fragment {
             PopupMenu options = new PopupMenu(context, v);
             options.getMenu().add(0, R.string.chat_reload, 0, R.string.chat_reload);
             options.getMenu().add(0, R.string.chat_info, 1, R.string.chat_info);
+            options.getMenu().add(0, R.string.chat_wallpaper_choose, 2, R.string.chat_wallpaper_choose);
+            if (wallpaper.getVisibility() == View.VISIBLE)
+                options.getMenu().add(0, R.string.chat_wallpaper_reset, 3, R.string.chat_wallpaper_reset);
             options.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == R.string.chat_info) groupInfo(id);
+                else if (item.getItemId() == R.string.chat_wallpaper_choose) choosePhoto(id);
+                else if (item.getItemId() == R.string.chat_wallpaper_reset) changeWallpaper(id, null);
                 else if (!busy) fetchPage(0, true, false);
                 return true;
             });
@@ -698,6 +900,7 @@ public final class ChatFragment extends Fragment {
         room=id;roomName=name;before=0;hasMore=false;layout();
         body.setPadding(dp(12), dp(4), dp(12), dp(10));
         conversationBar(id, name);
+        readWallpaper(id);
         Button older = button(body, R.string.chat_older, this::loadOlder);
         older.setVisibility(View.GONE);
         setupComposer(id);

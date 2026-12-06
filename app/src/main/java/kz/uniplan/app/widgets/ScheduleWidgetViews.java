@@ -153,21 +153,28 @@ final class ScheduleWidgetViews {
         return view;
     }
 
-    static RemoteViews examRings(Context context, AppearancePalette palette, boolean night, PendingIntent open,
-                                           ExamSchedule.Exam exam, int status, Instant now, long elapsed) {
-        Colors colors = Colors.from(palette, Build.VERSION.SDK_INT >= 31, night);
-        RemoteViews view = card(context, colors, night, open, R.layout.widget_exam_rings, R.string.widget_exam_title);
-        view.setTextColor(R.id.widget_exam_subject, colors.ink());
-        view.setTextColor(R.id.widget_exam_date, colors.muted());
-        view.setTextColor(R.id.widget_exam_clock, colors.title());
+    static RemoteViews examRings(Context context, AppearancePalette palette, PendingIntent open,
+                                ExamSchedule.Exam exam, int status, Instant now) {
+        boolean custom = Build.VERSION.SDK_INT >= 31;
+        int surface = custom ? AppearancePalette.blend(0xffedf7f3, palette.accent, .12) : 0xffedf7f3;
+        // Contrast is calculated against the darkest possible composite of the light, translucent card.
+        int contrastSurface = AppearancePalette.blend(0xff000000, surface, 240.0 / 255.0);
+        int accent = AppearancePalette.legible(palette.accent, contrastSurface);
+        int ink = palette.foregroundOn(contrastSurface);
+        int muted = palette.mutedOn(contrastSurface);
+        RemoteViews view = cardChrome(context, accent, open, R.layout.widget_exam_rings, R.string.widget_exam_title);
+        if (custom) {
+            // Keep the panel translucency after applying the accent tint, including on dark launchers.
+            view.setColorStateList(R.id.widget_container, "setBackgroundTintList",
+                    ColorStateList.valueOf(surface));
+        }
+        view.setTextColor(R.id.widget_exam_subject, ink);
+        view.setTextColor(R.id.widget_exam_date, muted);
         boolean active = exam != null && exam.start().isAfter(now);
         view.setViewVisibility(R.id.widget_exam_rings, active ? View.VISIBLE : View.GONE);
         view.setViewVisibility(R.id.widget_exam_date, active ? View.VISIBLE : View.GONE);
-        long until = active ? exam.start().toEpochMilli() - now.toEpochMilli() : 0;
-        boolean ticking = until > 0 && until < 86_400_000L;
-        view.setChronometerCountDown(R.id.widget_exam_clock, true);
-        view.setChronometer(R.id.widget_exam_clock, elapsed + Math.max(0, until), null, ticking);
-        view.setViewVisibility(R.id.widget_exam_clock, ticking ? View.VISIBLE : View.GONE);
+        // A launcher Chronometer runs below zero when the host delays rollover. Publish only
+        // nonnegative snapshots here; tapping opens the actual foreground second-by-second timer.
         if (!active) {
             view.setTextViewText(R.id.widget_exam_subject, context.getString(status));
             return view;
@@ -183,10 +190,10 @@ final class ScheduleWidgetViews {
         for (int i = 0; i < faces.length; i++) {
             String number = String.format(locale, "%02d", values[i]);
             String unit = context.getString(names[i]);
-            view.setImageViewBitmap(faces[i], ExamRingGraphic.draw(number, values[i], scales[i], colors.card(), colors.title()));
+            view.setImageViewBitmap(faces[i], ExamRingGraphic.draw(number, values[i], scales[i], surface, accent));
             view.setContentDescription(faces[i], context.getString(R.string.exam_count_unit, unit, number));
             view.setTextViewText(labels[i], unit);
-            view.setTextColor(labels[i], colors.muted());
+            view.setTextColor(labels[i], muted);
         }
         String when = DateTimeFormatter.ofPattern("d MMM, HH:mm", locale)
                 .format(exam.start().atOffset(ExamSchedule.CAMPUS_OFFSET));
@@ -318,14 +325,19 @@ final class ScheduleWidgetViews {
 
     private static RemoteViews card(Context context, Colors colors, boolean night, PendingIntent open,
                                     int layout, int title) {
+        RemoteViews view = cardChrome(context, colors.title(), open, layout, title);
+        paint(view, R.id.widget_container, colors.card(),
+                night ? R.drawable.widget_schedule_night : R.drawable.widget_schedule_day);
+        return view;
+    }
+
+    private static RemoteViews cardChrome(Context context, int accent, PendingIntent open, int layout, int title) {
         RemoteViews view = new RemoteViews(context.getPackageName(), layout);
         view.setOnClickPendingIntent(R.id.widget_container, open);
         view.setTextViewText(R.id.widget_title, context.getString(title));
-        view.setTextColor(R.id.widget_title, colors.title());
-        view.setInt(R.id.widget_icon, "setColorFilter", colors.title());
-        view.setInt(R.id.widget_open_icon, "setColorFilter", colors.title());
-        paint(view, R.id.widget_container, colors.card(),
-                night ? R.drawable.widget_schedule_night : R.drawable.widget_schedule_day);
+        view.setTextColor(R.id.widget_title, accent);
+        view.setInt(R.id.widget_icon, "setColorFilter", accent);
+        view.setInt(R.id.widget_open_icon, "setColorFilter", accent);
         return view;
     }
 

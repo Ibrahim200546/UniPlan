@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_photo_choose">Профиль суретін таңдау</string>
+    <string name="chat_photo_visibility">Суретті сіз хабарлама жіберген жеке чаттағы адам ғана көреді. Іздеуде көрсетілмейді.</string>
+    <string name="chat_photo_requires_profile">Сурет қосу үшін алдымен чат профилін сақтаңыз.</string>
+    <string name="chat_photo_remove">Суретті өшіру</string>
+    <string name="chat_photo_remove_confirm">Чат профилінің суретін өшіру керек пе?</string>
+    <string name="chat_photo_saved">Профиль суреті жаңартылды</string>
+    <string name="chat_photo_error">Суретті өзгерту мүмкін болмады. Қайта көріңіз.</string>
+    <string name="chat_wallpaper_choose">Осы чаттың фонын таңдау</string>
+    <string name="chat_wallpaper_reset">Әдепкі фонды қайтару</string>
+</resources>

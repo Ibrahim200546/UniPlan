@@ -24,5 +24,16 @@
     <string name="appearance_reset">Вернуть исходные цвета</string>
     <string name="appearance_reset_message">Восстановить исходные цвета выбранной светлой или тёмной темы?</string>
     <string name="appearance_reset_done">Исходные цвета выбранной темы восстановлены</string>
+    <string name="appearance_effects">Визуальные эффекты</string>
+    <string name="appearance_effects_hint">Применяются сразу и работают в светлой и тёмной темах.</string>
+    <string name="appearance_snowfall">Snowfall · Снегопад</string>
+    <string name="appearance_glass">Glassmorphism · Матовое стекло</string>
+    <string name="appearance_app_photo">Фон приложения</string>
+    <string name="appearance_app_photo_hint">Фото сохраняется только в вашем профиле на этом устройстве. Отдельный фон чата не меняется.</string>
+    <string name="appearance_app_photo_choose">Выбрать фото для фона</string>
+    <string name="appearance_app_photo_remove">Вернуть стандартный фон</string>
+    <string name="appearance_app_photo_saved">Фон сохранён</string>
+    <string name="appearance_app_photo_removed">Стандартный фон восстановлен</string>
+    <string name="appearance_app_photo_error">Не удалось изменить фон</string>
     <string-array name="appearance_presets"><item>Своя палитра</item><item>Лес</item><item>Океан</item><item>Песок</item><item>Лаванда</item></string-array>
 </resources>

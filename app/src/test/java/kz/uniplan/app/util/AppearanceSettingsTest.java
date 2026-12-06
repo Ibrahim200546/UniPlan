@@ -96,6 +96,43 @@ public class AppearanceSettingsTest {
             assertEquals("Subject-owned colors must not be overwritten",0xffbc1234,((ColorDrawable)subjectStrip.getBackground()).getColor());
         }finally{controller.pause().stop().destroy();app.auth().signOut();}
     }
+    @Test public void themeEffectSwitchesApplyIndependentlyAndPersistAcrossRecreation(){
+        Assume.assumeTrue("Demo UI scenario", "demo".equals(BuildConfig.FLAVOR));
+        app.auth().openDemo(1);
+        ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try{
+            MainActivity initial=controller.get();
+            NavHostFragment host=(NavHostFragment)initial.getSupportFragmentManager().findFragmentById(R.id.navHost);
+            host.getNavController().navigate(R.id.appearanceFragment);drain(controller);
+            android.widget.CompoundButton snow=initial.findViewById(R.id.snowfallEffect);
+            android.widget.CompoundButton glass=initial.findViewById(R.id.glassEffect);
+            View content=initial.findViewById(android.R.id.content);
+            MaterialCardView card=initial.findViewById(R.id.previewCard);
+            int originalFill=card.getCardBackgroundColor().getDefaultColor();
+            assertFalse(snow.isChecked());assertFalse(glass.isChecked());
+            assertNull(content.getTag(R.id.appearance_snow_overlay));
+            snow.performClick();assertTrue(new SettingsStore(app).snowfall());assertFalse(new SettingsStore(app).glassmorphism());
+            View overlay=(View)content.getTag(R.id.appearance_snow_overlay);
+            assertNotNull(overlay);assertFalse(overlay.isClickable());assertFalse(overlay.isFocusable());
+            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO,overlay.getImportantForAccessibility());
+            assertEquals(originalFill,card.getCardBackgroundColor().getDefaultColor());
+            glass.performClick();assertTrue(new SettingsStore(app).glassmorphism());
+            assertTrue(card.getStrokeWidth()>0);
+            assertTrue(android.graphics.Color.alpha(card.getCardBackgroundColor().getDefaultColor())<255);
+            assertSame(overlay,content.getTag(R.id.appearance_snow_overlay));
+            assertSame(initial,controller.get());
+            controller.recreate();drain(controller);
+            assertTrue(((android.widget.CompoundButton)controller.get().findViewById(R.id.snowfallEffect)).isChecked());
+            assertTrue(((android.widget.CompoundButton)controller.get().findViewById(R.id.glassEffect)).isChecked());
+            controller.get().findViewById(R.id.snowfallEffect).performClick();
+            assertNull(controller.get().findViewById(android.R.id.content).getTag(R.id.appearance_snow_overlay));
+            assertFalse(new SettingsStore(app).snowfall());assertTrue(new SettingsStore(app).glassmorphism());
+            controller.get().findViewById(R.id.glassEffect).performClick();
+            assertFalse(new SettingsStore(app).glassmorphism());
+            assertEquals(originalFill,((MaterialCardView)controller.get().findViewById(R.id.previewCard)).getCardBackgroundColor().getDefaultColor());
+        }finally{controller.pause().stop().destroy();app.auth().signOut();}
+    }
+
     private static void drain(ActivityController<MainActivity> controller){
         shadowOf(Looper.getMainLooper()).idle();controller.get().getSupportFragmentManager().executePendingTransactions();
         NavHostFragment host=(NavHostFragment)controller.get().getSupportFragmentManager().findFragmentById(R.id.navHost);

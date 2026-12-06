@@ -136,6 +136,36 @@ test('chat private directory, stable direct IDs and group membership are enforce
     assert.deepEqual((await chat('search',{query:aid})).results,[]);
     assert.equal((await chat('messages',{id:dm})).messages[0].mine,true);
     await assert.rejects(()=>chat('send',{id:dm,text:'x'.repeat(2001)}),/Invalid message/);
+    const photo = async (op, room=null, image=null) => (await db.query(
+      'select public.uniplan_chat_photo($1,$2,$3) result',[op,room,image])).rows[0].result;
+    // Synthetic JPEG marker bytes: Android independently checks encoding/dimensions.
+    const jpeg = Buffer.from([255,216,1,2,3,255,217]).toString('base64');
+    assert.deepEqual(await photo('peer',dm),{ok:true,image:null});
+    await assert.rejects(()=>photo('set',dm,jpeg),/Invalid photo request/);
+    await as(a);
+    await assert.rejects(()=>photo('set',null,'AAAAAA=='),/Invalid avatar/);
+    await assert.rejects(()=>photo('set',null,'A'.repeat(32772)),/Invalid avatar/);
+    assert.deepEqual(await photo('set',null,jpeg),{ok:true});
+    assert.deepEqual(await photo('self'),{ok:true,image:jpeg});
+    await assert.rejects(()=>db.query('select * from uniplan_chat_private.avatars'),/permission denied/);
+    await as(b);
+    assert.deepEqual(await photo('self'),{ok:true,image:null});
+    assert.deepEqual(await photo('peer',dm),{ok:true,image:null});
+    await db.exec('reset role');
+    await db.query('insert into uniplan_chat_private.messages(room_id,sender_uid,body) values ($1,$2,$3)',
+      [dm,a,'I choose to join this conversation']);
+    await as(b);
+    assert.deepEqual(await photo('peer',dm),{ok:true,image:jpeg});
+    await as(c);
+    assert.deepEqual(await photo('peer',dm),{ok:true,image:null});
+    assert.deepEqual(await photo('peer',publicGroup),{ok:true,image:null});
+    await as('', 'anon');
+    await assert.rejects(()=>photo('self'),/permission denied/);
+    await as(a);
+    assert.deepEqual(await photo('set'),{ok:true});
+    await as(b);
+    assert.deepEqual(await photo('peer',dm),{ok:true,image:null});
+
   } finally { await db.close(); }
 });
 

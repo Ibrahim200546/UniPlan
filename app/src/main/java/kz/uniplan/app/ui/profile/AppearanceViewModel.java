@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.SavedStateHandle;
 import kz.uniplan.app.UniPlanApp;
+import kz.uniplan.app.data.auth.AuthRepository;
 import kz.uniplan.app.util.Appearance;
 import kz.uniplan.app.util.AppearancePalette;
 import kz.uniplan.app.util.SettingsStore;
@@ -13,10 +14,17 @@ import kz.uniplan.app.util.SettingsStore;
 public final class AppearanceViewModel extends AndroidViewModel {
     private final SavedStateHandle state;
     private final SettingsStore settings;
+    private AuthRepository.Session photoPickerOwner;
     public AppearanceViewModel(@NonNull Application application,SavedStateHandle state){
         super(application);this.state=state;settings=UniPlanApp.get(application).prefs();
         if(!state.contains("appearanceNight"))state.set("appearanceNight",settings.theme()==2||settings.theme()==0&&Appearance.isNight(application));
         initialize(false);initialize(true);
+    }
+    public void beginPhotoPick(AuthRepository.Session owner) { photoPickerOwner=owner; }
+    public AuthRepository.Session finishPhotoPick() {
+        AuthRepository.Session expected=photoPickerOwner;
+        photoPickerOwner=null;
+        return expected;
     }
     private String key(boolean night,String name){return (night?"dark_":"light_")+name;}
     private String key(String name){return key(night(),name);}

@@ -7,17 +7,20 @@ import kz.uniplan.app.data.local.AppDatabase;
 import kz.uniplan.app.data.repository.StudyRepository;
 import kz.uniplan.app.data.files.NoteFiles;
 import kz.uniplan.app.util.SettingsStore;
+import kz.uniplan.app.util.AppPhotoBackdrop;
 public final class UniPlanApp extends Application {
     private AuthRepository auth;
     private kz.uniplan.app.push.ChatPush push;
     private StudyRepository data;
     private NoteFiles files;
     private SettingsStore preferences;
+    private AppPhotoBackdrop appBackdrop;
     private kz.uniplan.app.notifications.LessonReminders reminders;
     @Override public void onCreate() {
         super.onCreate();
         preferences=new SettingsStore(this); preferences.apply();
         auth=AuthProvider.create(this);
+        appBackdrop=new AppPhotoBackdrop(this);
         push=new kz.uniplan.app.push.ChatPush(this,auth);
         data=new StudyRepository(AppDatabase.get(this),auth);
         if(auth.supportsCloud()) {
@@ -35,6 +38,7 @@ public final class UniPlanApp extends Application {
     public kz.uniplan.app.push.ChatPush chatPush() { return push; }
     public StudyRepository data() { return data; }
     public NoteFiles files() { return files; }
+    public AppPhotoBackdrop backdrop() { return appBackdrop; }
     public SettingsStore prefs() { return preferences; }
     public kz.uniplan.app.notifications.LessonReminders reminders() { return reminders; }
 }

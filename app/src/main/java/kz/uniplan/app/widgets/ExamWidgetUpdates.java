@@ -90,8 +90,7 @@ public final class ExamWidgetUpdates {
         }
 
         for (int id : ringIds) {
-            RemoteViews view = ScheduleWidgetViews.examRings(localized, palette, night, open, next,
-                    status, now, SystemClock.elapsedRealtime());
+            RemoteViews view = ScheduleWidgetViews.examRings(localized, palette, open, next, status, now);
             manager.updateAppWidget(id, view);
         }
 
@@ -104,7 +103,7 @@ public final class ExamWidgetUpdates {
                 if (ringRefresh.isBefore(refresh)) refresh = ringRefresh;
             }
             long when = refresh.toEpochMilli();
-            // Launcher ticking handles seconds; this inexact hint refreshes day/hour text and switches exams.
+            // The inexact alarm refreshes snapshots and switches exams without waking the device.
             alarms.set(AlarmManager.RTC, when, refreshIntent(PendingIntent.FLAG_UPDATE_CURRENT));
         }
     }
@@ -120,7 +119,9 @@ public final class ExamWidgetUpdates {
         long remaining = exam.toEpochMilli() - now.toEpochMilli();
         // Best effort, never a wake-up/exact alarm. Render snapshots less often while far away.
         long step = remaining <= 3_600_000L ? 60_000L : 300_000L;
-        return now.plusMillis(Math.min(remaining, (remaining - 1) % step + 1));
+        if (remaining <= 0) return now;
+        // Remaining rounds up to seconds; cross the boundary by one full second.
+        return now.plusMillis(Math.min(remaining, remaining % step + 1_000));
     }
 
     private PendingIntent refreshIntent(int flags) {
