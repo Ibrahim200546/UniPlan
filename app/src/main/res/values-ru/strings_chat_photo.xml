@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_photo_choose">Выбрать фото профиля</string>
+    <string name="chat_photo_visibility">Фото увидят собеседники только в личных чатах, где вы отправили сообщение. В поиске его не видно.</string>
+    <string name="chat_photo_requires_profile">Сначала сохраните профиль чата, чтобы добавить фото.</string>
+    <string name="chat_photo_remove">Удалить фото</string>
+    <string name="chat_photo_remove_confirm">Удалить фото из профиля чата?</string>
+    <string name="chat_photo_saved">Фото профиля обновлено</string>
+    <string name="chat_photo_error">Не удалось изменить фото. Попробуйте ещё раз.</string>
+    <string name="chat_wallpaper_choose">Выбрать фон этого чата</string>
+    <string name="chat_wallpaper_reset">Вернуть стандартный фон</string>
+</resources>

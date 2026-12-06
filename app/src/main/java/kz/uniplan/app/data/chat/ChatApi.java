@@ -32,6 +32,27 @@ public final class ChatApi {
         return response.json;
     }
 
+    public byte[] photo(AuthRepository.Session session, String operation, String room, byte[] jpeg) throws Exception {
+        verify(session);
+        if (jpeg != null && jpeg.length > ChatPhotos.AVATAR_LIMIT) throw new IOException("Avatar too large");
+        JSONObject params = new JSONObject().put("photo_op", operation)
+                .put("room_id", room == null ? JSONObject.NULL : room)
+                .put("image", jpeg == null ? JSONObject.NULL
+                        : android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP));
+        String token = auth.accessToken();
+        verify(session);
+        SupabaseHttp.Response response = transport.request("POST", "/rest/v1/rpc/uniplan_chat_photo", params, token);
+        verify(session);
+        if (!response.successful()) throw new Failure(response.status, response.json.optString("code"));
+        if (!response.json.optBoolean("ok")) throw new IOException("Invalid photo response");
+        if (response.json.isNull("image")) return null;
+        String image = response.json.getString("image");
+        if (image.length() > (ChatPhotos.AVATAR_LIMIT + 2) / 3 * 4) throw new IOException("Avatar too large");
+        byte[] decoded = android.util.Base64.decode(image, android.util.Base64.DEFAULT);
+        if (decoded.length > ChatPhotos.AVATAR_LIMIT) throw new IOException("Avatar too large");
+        return decoded;
+    }
+
     private void verify(AuthRepository.Session session) throws IOException {
         if(session==null || auth.current()!=session || !auth.supportsCloud()) throw new IOException("Chat unavailable");
     }

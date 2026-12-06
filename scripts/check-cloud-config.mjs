@@ -11,10 +11,11 @@ if(auth.disable_signup || !auth.external?.email) throw new Error('Email registra
 for(const [path,method,body] of [
   ['/rest/v1/uniplan_state?select=revision&limit=0','GET',undefined],
   ['/rest/v1/rpc/save_uniplan_state','POST',JSON.stringify({expected_revision:0,data:{}})],
+  ['/rest/v1/rpc/uniplan_chat_photo','POST',JSON.stringify({photo_op:'self',room_id:null,image:null})],
 ]) {
   const reply=await fetch(url+path,{method,headers,body,signal:AbortSignal.timeout(20000)});
   const data=await reply.json();
   if(![401,403].includes(reply.status) || data.code!=='42501') throw new Error('Expected deployed schema to deny anonymous access: '+path+' ('+reply.status+', '+data.code+')');
 }
-console.log('Auth reachable; email registration enabled; table and RPC exist and deny anonymous access.');
+console.log('Auth reachable; email registration enabled; table and RPCs exist and deny anonymous access.');
 console.log('This check does not replace authenticated account/device testing.');

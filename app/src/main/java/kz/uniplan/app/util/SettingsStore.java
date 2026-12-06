@@ -7,6 +7,10 @@ public final class SettingsStore {
     private final Context context;
     private final SharedPreferences global;
     public SettingsStore(Context context) { this.context=context.getApplicationContext(); global=this.context.getSharedPreferences("device_settings",Context.MODE_PRIVATE); }
+    public boolean snowfall() { return global.getBoolean("appearance_snowfall",false); }
+    public void setSnowfall(boolean value) { global.edit().putBoolean("appearance_snowfall",value).apply(); }
+    public boolean glassmorphism() { return global.getBoolean("appearance_glass",false); }
+    public void setGlassmorphism(boolean value) { global.edit().putBoolean("appearance_glass",value).apply(); }
     public int theme() { return global.getInt("theme",0); }
     public String language() { return global.getString("language","kk"); }
     public void setTheme(int value) { global.edit().putInt("theme",value).apply(); apply(); }

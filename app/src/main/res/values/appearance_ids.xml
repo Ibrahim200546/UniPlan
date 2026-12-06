@@ -5,4 +5,5 @@
     <item name="appearance_screen_root" type="id" />
     <item name="appearance_window_palette" type="id" />
     <item name="appearance_card_tone" type="id" />
+    <item name="appearance_snow_overlay" type="id" />
 </resources>
