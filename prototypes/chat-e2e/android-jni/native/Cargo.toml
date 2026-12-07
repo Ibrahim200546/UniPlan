@@ -1,0 +1,18 @@
+[package]
+name = "uniplan-e2e-android-jni-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.91"
+publish = false
+
+[lib]
+name = "uniplan_e2e_probe"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = { version = "=0.21.1", default-features = false }
+uniplan-openmls-host-proof = { path = "../../openmls-host" }
+
+[profile.dev]
+debug = 0
+incremental = false
