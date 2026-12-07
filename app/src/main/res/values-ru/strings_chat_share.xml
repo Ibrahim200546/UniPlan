@@ -1,0 +1,25 @@
+<resources>
+    <string name="chat_attach_title">Вложение</string>
+    <string name="chat_attach_file">Отправить файл</string>
+    <string name="chat_attach_data">Отправить данные</string>
+    <string name="chat_attach_schedule">Расписание</string>
+    <string name="chat_attach_exams">Экзамены</string>
+    <string name="chat_attach_send">Отправить</string>
+    <string name="chat_attach_preview">Предварительный просмотр</string>
+    <string name="chat_attach_add">Добавить</string>
+    <string name="chat_attach_cancel">Отменить</string>
+    <string name="chat_attach_save">Сохранить</string>
+    <string name="chat_attach_loading">Загрузка вложения…</string>
+    <string name="chat_attach_error">Не удалось обработать вложение.</string>
+    <string name="chat_attach_limit">Файл не должен быть пустым или больше 20 МБ.</string>
+    <string name="chat_attach_data_limit">Не удалось отправить данные: список пуст или превышает ограничения.</string>
+    <string name="chat_attach_file_confirm">Файл «%1$s» будет отправлен в этот чат. Максимум 20 МБ.</string>
+    <string name="chat_attach_save_confirm">Выбери, куда сохранить файл «%1$s». Он не будет открыт автоматически.</string>
+    <string name="chat_attach_exam_full">В списке может быть не больше 200 экзаменов.</string>
+    <string name="chat_attach_count">Добавлено: %1$d • Пропущено повторов: %2$d</string>
+    <string name="chat_attach_saved">Файл сохранён.</string>
+    <string name="chat_attach_schedule_out">В чат будут отправлены предметы, время занятий, преподаватели и аудитории. Ссылки на встречи не отправляются.</string>
+    <string name="chat_attach_exam_out">В чат будут отправлены названия экзаменов, время и аудитории.</string>
+    <string name="chat_attach_add_info">Существующие записи сохранятся. Повторы добавлены не будут.</string>
+    <string name="chat_attach_exam_zone">Время экзаменов указано по Казахстану (UTC+5).</string>
+</resources>

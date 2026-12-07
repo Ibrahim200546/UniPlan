@@ -39,6 +39,19 @@ public class AppPhotoBackdropTest {
         assertNull(AppPhotoBackdrop.read(a));
     }
 
+    @Test public void glassSoftensThePhotoWithoutChangingOrEnlargingTheOriginal() {
+        Bitmap photo = Bitmap.createBitmap(720, 480, Bitmap.Config.ARGB_8888);
+        Bitmap soft = PhotoBackdropDrawable.soften(photo);
+        assertNotSame(photo, soft);
+        assertEquals(144, soft.getWidth());
+        assertEquals(96, soft.getHeight());
+        assertEquals(720, photo.getWidth());
+        assertFalse(photo.isRecycled());
+        assertSame(soft, PhotoBackdropDrawable.soften(soft));
+        soft.recycle();
+        photo.recycle();
+    }
+
     private static byte[] encodedPhoto(int width) {
         Bitmap sample = Bitmap.createBitmap(width, 20, Bitmap.Config.ARGB_8888);
         sample.eraseColor(0xff0c345d);

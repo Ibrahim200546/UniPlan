@@ -27,7 +27,7 @@
     <string name="appearance_effects">Визуальные эффекты</string>
     <string name="appearance_effects_hint">Применяются сразу и работают в светлой и тёмной темах.</string>
     <string name="appearance_snowfall">Snowfall · Снегопад</string>
-    <string name="appearance_glass">Glassmorphism · Матовое стекло</string>
+    <string name="appearance_glass">Glassmorphism · Прозрачное стекло</string>
     <string name="appearance_app_photo">Фон приложения</string>
     <string name="appearance_app_photo_hint">Фото сохраняется только в вашем профиле на этом устройстве. Отдельный фон чата не меняется.</string>
     <string name="appearance_app_photo_choose">Выбрать фото для фона</string>

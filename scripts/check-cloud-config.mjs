@@ -11,6 +11,7 @@ if(auth.disable_signup || !auth.external?.email) throw new Error('Email registra
 for(const [path,method,body] of [
   ['/rest/v1/uniplan_state?select=revision&limit=0','GET',undefined],
   ['/rest/v1/rpc/save_uniplan_state','POST',JSON.stringify({expected_revision:0,data:{}})],
+  ['/rest/v1/rpc/uniplan_chat_share','POST',JSON.stringify({op:'messages',input:{id:'00000000-0000-4000-8000-000000000000'}})],
   ['/rest/v1/rpc/uniplan_chat_photo','POST',JSON.stringify({photo_op:'self',room_id:null,image:null})],
 ]) {
   const reply=await fetch(url+path,{method,headers,body,signal:AbortSignal.timeout(20000)});

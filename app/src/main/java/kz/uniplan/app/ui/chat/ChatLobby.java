@@ -30,6 +30,7 @@ import androidx.core.view.ViewCompat;
 import com.google.android.material.color.MaterialColors;
 import java.text.BreakIterator;
 import kz.uniplan.app.R;
+import kz.uniplan.app.util.Appearance;
 
 /** The chat entry screen. Uses the same theme tokens as the conversation bubbles. */
 final class ChatLobby {
@@ -39,14 +40,16 @@ final class ChatLobby {
     private final int primaryContainer;
     private final int onPrimaryContainer;
     private final int muted;
+    private final Appearance.Glass glass;
 
     ChatLobby(Context context) {
         this.context = context;
+        glass = Appearance.glass(context);
         surface = ChatBubble.token(context, com.google.android.material.R.attr.colorSurface);
         ink = ChatBubble.token(context, com.google.android.material.R.attr.colorOnSurface);
         primaryContainer = ChatBubble.token(context, com.google.android.material.R.attr.colorPrimaryContainer);
         onPrimaryContainer = ChatBubble.token(context, com.google.android.material.R.attr.colorOnPrimaryContainer);
-        muted = MaterialColors.layer(surface, ink, .80f);
+        muted = glass == null ? MaterialColors.layer(surface, ink, .80f) : glass.muted;
     }
 
     static final class Header {
@@ -143,7 +146,7 @@ final class ChatLobby {
         LinearLayout searchRow = new LinearLayout(context);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
         searchRow.setPaddingRelative(dp(14), 0, dp(4), 0);
-        searchRow.setBackground(ChatBubble.shape(context, primaryContainer, 18));
+        searchRow.setBackground(surfaceShape(primaryContainer, 18));
         searchRow.addView(icon(R.drawable.ic_chat_search, onPrimaryContainer),
                 new LinearLayout.LayoutParams(dp(24), dp(24)));
         EditText searchField = new EditText(context);
@@ -154,7 +157,7 @@ final class ChatLobby {
         searchField.setSaveEnabled(false);
         searchField.setHint(R.string.chat_lobby_search);
         searchField.setTextColor(onPrimaryContainer);
-        searchField.setHintTextColor(MaterialColors.layer(primaryContainer, onPrimaryContainer, .84f));
+        searchField.setHintTextColor(glass == null ? MaterialColors.layer(primaryContainer, onPrimaryContainer, .84f) : glass.muted);
         searchField.setBackground(null);
         searchField.setTextSize(15);
         searchField.setPaddingRelative(dp(10), dp(10), dp(8), dp(10));
@@ -186,7 +189,7 @@ final class ChatLobby {
         LinearLayout card = column();
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(dp(20), dp(26), dp(20), dp(26));
-        card.setBackground(ChatBubble.shape(context, softSurface(), 24));
+        card.setBackground(surfaceShape(softSurface(), 24));
         ImageView symbol = icon(R.drawable.ic_chat_lobby, onPrimaryContainer);
         symbol.setBackground(ChatBubble.shape(context, primaryContainer, 19));
         card.addView(symbol, new LinearLayout.LayoutParams(dp(58), dp(58)));
@@ -241,7 +244,7 @@ final class ChatLobby {
 
     View divider() {
         View separator = new View(context);
-        separator.setBackgroundColor(MaterialColors.layer(surface, ink, .13f));
+        separator.setBackgroundColor(glass == null ? MaterialColors.layer(surface, ink, .13f) : glass.border);
         separator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(1));
         params.setMarginStart(dp(70));
@@ -261,7 +264,7 @@ final class ChatLobby {
     LinearLayout panel(int title) {
         LinearLayout content = column();
         content.setPadding(dp(14), dp(14), dp(14), dp(14));
-        content.setBackground(ChatBubble.shape(context, softSurface(), 18));
+        content.setBackground(surfaceShape(softSurface(), 18));
         TextView heading = label(context.getString(title), 18, ink, true);
         ViewCompat.setAccessibilityHeading(heading, true);
         content.addView(heading);
@@ -283,7 +286,7 @@ final class ChatLobby {
         input.setPaddingRelative(dp(14), dp(10), dp(14), dp(10));
         input.setMinimumHeight(dp(52));
         GradientDrawable bg = ChatBubble.shape(context, surface, 13);
-        bg.setStroke(dp(1), MaterialColors.layer(surface, ink, .22f));
+        bg.setStroke(dp(1), glass == null ? MaterialColors.layer(surface, ink, .22f) : glass.border);
         input.setBackground(bg);
         panel.addView(input, block(10));
         return input;
@@ -382,6 +385,12 @@ final class ChatLobby {
         return params;
     }
 
-    private int softSurface() { return MaterialColors.layer(surface, ink, .065f); }
+    private GradientDrawable surfaceShape(int fill, int radius) {
+        GradientDrawable drawable = ChatBubble.shape(context, fill, radius);
+        if (glass != null) drawable.setStroke(dp(1), glass.border);
+        return drawable;
+    }
+
+    private int softSurface() { return glass == null ? MaterialColors.layer(surface, ink, .065f) : glass.panel; }
     private int dp(int value) { return ChatBubble.dp(context, value); }
 }

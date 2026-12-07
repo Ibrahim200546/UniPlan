@@ -11,18 +11,28 @@ import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
-/** Center-cropped wallpaper with a palette-specific contrast layer over it. */
+/** Center-cropped wallpaper with a contrast layer and optional low-cost glass softening. */
 final class PhotoBackdropDrawable extends Drawable {
     private final Paint photo = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint tint = new Paint();
     private final Bitmap bitmap;
     private final BitmapShader shader;
 
-    PhotoBackdropDrawable(Bitmap bitmap, int scrim) {
-        this.bitmap = bitmap;
-        shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+    PhotoBackdropDrawable(Bitmap bitmap, int scrim, boolean glass) {
+        this.bitmap = glass ? soften(bitmap) : bitmap;
+        shader = new BitmapShader(this.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         photo.setShader(shader);
         tint.setColor(scrim);
+    }
+
+    // Downsample only on wallpaper or mode change, then bilinearly draw via the shader.
+    // This gently diffuses detail without a per-frame blur or modifying the saved photo.
+    static Bitmap soften(Bitmap bitmap) {
+        int max = Math.max(bitmap.getWidth(), bitmap.getHeight());
+        if (max <= 144) return bitmap;
+        float ratio = 144f / max;
+        return Bitmap.createScaledBitmap(bitmap, Math.max(1, Math.round(bitmap.getWidth() * ratio)),
+                Math.max(1, Math.round(bitmap.getHeight() * ratio)), true);
     }
 
     @Override protected void onBoundsChange(Rect bounds) {

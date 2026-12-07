@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.os.Build;
 import android.os.SystemClock;
 import android.widget.RemoteViews;
 import java.time.Instant;
@@ -61,7 +62,8 @@ public final class ExamWidgetUpdates {
         int[] ids = manager.getAppWidgetIds(component);
         int[] ringIds = manager.getAppWidgetIds(ringsComponent);
         if (ids.length == 0 && ringIds.length == 0) { cancel(); return; }
-        Instant now = Instant.now();
+        Instant now = Instant.ofEpochMilli(System.currentTimeMillis());
+        long elapsed = SystemClock.elapsedRealtime();
         AuthRepository.Session session = app.auth().current();
         ExamSchedule.Exam next = null;
         int status = session == null ? R.string.widget_sign_in : R.string.widget_exam_empty;
@@ -85,26 +87,33 @@ public final class ExamWidgetUpdates {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         for (int id : ids) {
             RemoteViews view = ScheduleWidgetViews.examForOptions(localized, palette, night, open, next,
-                    status, now, SystemClock.elapsedRealtime(), manager.getAppWidgetOptions(id));
+                    status, now, elapsed, manager.getAppWidgetOptions(id));
             manager.updateAppWidget(id, view);
         }
 
         for (int id : ringIds) {
-            RemoteViews view = ScheduleWidgetViews.examRings(localized, palette, open, next, status, now);
+            RemoteViews view = ScheduleWidgetViews.examRings(localized, palette, open, next, status, now, elapsed);
             manager.updateAppWidget(id, view);
         }
 
         if (next == null) {
             cancel();
         } else if (alarms != null) {
-            Instant refresh = refreshAt(now, next.start());
-            if (ringIds.length != 0) {
-                Instant ringRefresh = refreshRingsAt(now, next.start());
-                if (ringRefresh.isBefore(refresh)) refresh = ringRefresh;
-            }
+            Instant refresh = ids.length == 0 ? next.start() : refreshAt(now, next.start());
             long when = refresh.toEpochMilli();
-            // The inexact alarm refreshes snapshots and switches exams without waking the device.
-            alarms.set(AlarmManager.RTC, when, refreshIntent(PendingIntent.FLAG_UPDATE_CURRENT));
+            PendingIntent operation = refreshIntent(PendingIntent.FLAG_UPDATE_CURRENT);
+            // The launcher does all of the ticking. Use at most one non-wakeup exact
+            // rollover if exact alarms are already allowed; never prompt for permission here.
+            if (ringIds.length != 0 && refresh.equals(next.start()) &&
+                    (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())) {
+                try {
+                    alarms.setExact(AlarmManager.RTC, when, operation);
+                    return;
+                } catch (SecurityException revoked) {
+                    // Permission may have changed between the check and the alarm call.
+                }
+            }
+            alarms.set(AlarmManager.RTC, when, operation);
         }
     }
 
@@ -113,15 +122,6 @@ public final class ExamWidgetUpdates {
         if (remaining < 86_400_000L) return exam;
         // The displayed hours are floored; refresh immediately after crossing the next whole hour.
         return now.plusMillis(remaining % 3_600_000L + 1);
-    }
-
-    static Instant refreshRingsAt(Instant now, Instant exam) {
-        long remaining = exam.toEpochMilli() - now.toEpochMilli();
-        // Best effort, never a wake-up/exact alarm. Render snapshots less often while far away.
-        long step = remaining <= 3_600_000L ? 60_000L : 300_000L;
-        if (remaining <= 0) return now;
-        // Remaining rounds up to seconds; cross the boundary by one full second.
-        return now.plusMillis(Math.min(remaining, remaining % step + 1_000));
     }
 
     private PendingIntent refreshIntent(int flags) {

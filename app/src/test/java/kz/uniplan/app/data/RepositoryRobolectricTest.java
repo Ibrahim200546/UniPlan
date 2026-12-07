@@ -42,6 +42,7 @@ import kz.uniplan.app.data.local.AppDatabase;
 import kz.uniplan.app.data.local.dao.StudyDao;
 import kz.uniplan.app.data.local.entity.*;
 import kz.uniplan.app.data.repository.StudyRepository;
+import kz.uniplan.app.domain.schedule.ScheduleImport;
 import kz.uniplan.app.data.repository.StudyRepository.Result;
 
 /** Host-side integration tests: real generated Room DAO and native SQLite, no mocked DAO. */
@@ -155,6 +156,31 @@ public class RepositoryRobolectricTest {
         assertEquals("linked", this.<Boolean>await(cb -> repository.deleteSubject(subject, cb)).error);
         assertNull(this.<Boolean>await(cb -> repository.deleteNote(addedNote.value, cb)).error);
         assertNull(this.<Boolean>await(cb -> repository.deleteSubject(subject, cb)).error);
+    }
+
+    @Test public void sharedSchedulePreservesLocalLinksAndImportsOnlyOnceForTheRecipient() {
+        long subject = createSubject();
+        LessonEntity lesson = new LessonEntity();
+        lesson.subjectId = subject; lesson.room = "305"; lesson.meetingUrl = "https://example.test/private";
+        assertNull(this.<Long>await(cb -> repository.saveLesson(lesson, cb)).error);
+        AuthRepository.Session sender = auth.current();
+        List<ScheduleImport.Entry> shared = this.<List<ScheduleImport.Entry>>await(cb ->
+                repository.shareSchedule(sender,cb)).value;
+        assertEquals(1,shared.size());
+        assertEquals("",shared.get(0).url);
+        assertEquals(1,this.<ScheduleImport.Outcome>await(cb ->
+                repository.importSharedSchedule(sender,shared,cb)).value.duplicates);
+        assertEquals("https://example.test/private",onDatabase(() -> dao.lessons(sender.uid)).get(0).meetingUrl);
+        auth.select("owner-b");
+        assertEquals("session",this.<ScheduleImport.Outcome>await(cb ->
+                repository.importSharedSchedule(sender,shared,cb)).error);
+        AuthRepository.Session receiver = auth.current();
+        assertEquals(1,this.<ScheduleImport.Outcome>await(cb ->
+                repository.importSharedSchedule(receiver,shared,cb)).value.added);
+        assertEquals(0,this.<ScheduleImport.Outcome>await(cb ->
+                repository.importSharedSchedule(receiver,shared,cb)).value.added);
+        assertEquals("",onDatabase(() -> dao.lessons(receiver.uid)).get(0).meetingUrl);
+        assertEquals(1,onDatabase(() -> dao.lessons(receiver.uid)).size());
     }
 
     @Test public void profileIsInitializedWithoutOpeningScreenAndEditsSurviveRelogin() {

@@ -6,6 +6,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.content.Context;
 import android.os.Looper;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -15,6 +16,8 @@ import androidx.lifecycle.SavedStateHandle;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.test.core.app.ApplicationProvider;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.button.MaterialButton;
 import java.util.HashMap;
 import java.util.Map;
 import kz.uniplan.app.BuildConfig;
@@ -109,6 +112,8 @@ public class AppearanceSettingsTest {
             View content=initial.findViewById(android.R.id.content);
             MaterialCardView card=initial.findViewById(R.id.previewCard);
             int originalFill=card.getCardBackgroundColor().getDefaultColor();
+            BottomNavigationView navigation=initial.findViewById(R.id.bottomNav);
+            int originalNavigation=navigation.getBackgroundTintList().getDefaultColor();
             assertFalse(snow.isChecked());assertFalse(glass.isChecked());
             assertNull(content.getTag(R.id.appearance_snow_overlay));
             snow.performClick();assertTrue(new SettingsStore(app).snowfall());assertFalse(new SettingsStore(app).glassmorphism());
@@ -118,7 +123,12 @@ public class AppearanceSettingsTest {
             assertEquals(originalFill,card.getCardBackgroundColor().getDefaultColor());
             glass.performClick();assertTrue(new SettingsStore(app).glassmorphism());
             assertTrue(card.getStrokeWidth()>0);
-            assertTrue(android.graphics.Color.alpha(card.getCardBackgroundColor().getDefaultColor())<255);
+            assertTrue(android.graphics.Color.alpha(card.getCardBackgroundColor().getDefaultColor())<=64);
+            assertEquals(0xffffff,card.getStrokeColorStateList().getDefaultColor()&0xffffff);
+            assertNull(navigation.getBackgroundTintList());
+            assertTrue(android.graphics.Color.alpha(((GradientDrawable)navigation.getBackground()).getColor().getDefaultColor())<=64);
+            MaterialButton previewButton=initial.findViewById(R.id.previewButton);
+            assertTrue(android.graphics.Color.alpha(previewButton.getBackgroundTintList().getDefaultColor())<=64);
             assertSame(overlay,content.getTag(R.id.appearance_snow_overlay));
             assertSame(initial,controller.get());
             controller.recreate();drain(controller);
@@ -130,6 +140,7 @@ public class AppearanceSettingsTest {
             controller.get().findViewById(R.id.glassEffect).performClick();
             assertFalse(new SettingsStore(app).glassmorphism());
             assertEquals(originalFill,((MaterialCardView)controller.get().findViewById(R.id.previewCard)).getCardBackgroundColor().getDefaultColor());
+            assertEquals(originalNavigation,((BottomNavigationView)controller.get().findViewById(R.id.bottomNav)).getBackgroundTintList().getDefaultColor());
         }finally{controller.pause().stop().destroy();app.auth().signOut();}
     }
 

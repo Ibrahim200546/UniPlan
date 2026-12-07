@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
+async function stubStorage(db) {
+  // Storage REST itself is separate. Mock only its schema and current route setting.
+  await db.exec(`create schema storage;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(bucket_id text,name text,owner_id text,metadata jsonb,primary key(bucket_id,name));
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon,authenticated;
+    grant select, insert, update, delete on storage.objects to anon,authenticated;
+    create function storage.allow_only_operation(op text) returns boolean language sql stable
+      as $$ select op=current_setting('storage.operation',true) $$;
+    create function storage.allow_any_operation(ops text[]) returns boolean language sql stable
+      as $$ select current_setting('storage.operation',true)=any(ops) $$;`);
+}
+
 // Runs actual PostgreSQL policies/RPCs locally; does not claim hosted Auth/API coverage.
 test('migration enforces owner isolation, grants, payload limits and stale-write rejection', async () => {
   const db = new PGlite();
@@ -14,6 +28,7 @@ test('migration enforces owner isolation, grants, payload limits and stale-write
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       grant usage on schema auth,public to anon,authenticated,service_role;
       grant execute on function auth.uid() to anon,authenticated;`);
+    await stubStorage(db);
     for (const file of (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()) {
       if (file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
     }
@@ -59,6 +74,7 @@ test('chat private directory, stable direct IDs and group membership are enforce
       create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       grant usage on schema auth,public to anon,authenticated,service_role;`);
+    await stubStorage(db);
     for(const file of (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()) {
       if(file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
     }
@@ -183,6 +199,7 @@ test('push queue excludes senders and outsiders, rechecks permissions and binds 
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       grant usage on schema auth,public to anon,authenticated,service_role;
       grant execute on function auth.uid() to anon,authenticated;`);
+    await stubStorage(db);
     for (const file of (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()) {
       if (file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
     }
@@ -289,5 +306,118 @@ test('push queue excludes senders and outsiders, rechecks permissions and binds 
     await assert.rejects(()=>register(b),{code:'42501'});
     await user(a,sa);
     assert.deepEqual(await chat('push_unregister',{installationId:install}),{ok:true});
+  } finally { await db.close(); }
+});
+
+test('chat attachments enforce room and history access, safe payloads, and private immutable files', async () => {
+  const db=new PGlite();
+  const a='11111111-1111-4111-8111-111111111111';
+  const b='22222222-2222-4222-8222-222222222222';
+  const c='33333333-3333-4333-8333-333333333333';
+  const schedule=[{day:1,number:2,start:565,end:615,subject:'3D Max',type:'Дәріс',teacher:'',room:'314'}];
+  const exams=[{start:1797307200,title:'3D Max-та моделдеу',room:'315'}];
+  const bucket='uniplan-chat-attachments';
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role;
+      create schema auth; create table auth.users(id uuid primary key);
+      create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users,not_after timestamptz);
+      create function auth.uid() returns uuid language sql stable as
+        $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth,public to anon,authenticated,service_role;`);
+    await stubStorage(db);
+    for (const file of (await readdir(new URL('../supabase/migrations/',import.meta.url))).sort()) {
+      if (file.endsWith('.sql')) await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
+    }
+    await db.query('insert into auth.users values ($1),($2),($3)',[a,b,c]);
+    assert.deepEqual((await db.query('select public,file_size_limit::int as bytes from storage.buckets where id=$1',[bucket])).rows,
+      [{public:false,bytes:20971520}]);
+    const as=async (uid,role='authenticated')=>{
+      await db.exec('reset role; set role '+role);
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);
+    };
+    const rpc=async (name,op,input={})=>(await db.query('select public.'+name+'($1,$2::jsonb) as result',
+      [op,JSON.stringify(input)])).rows[0].result;
+    const chat=(op,input)=>rpc('uniplan_chat',op,input);
+    const share=(op,input)=>rpc('uniplan_chat_share',op,input);
+    const storageOp=op=>db.query("select set_config('storage.operation',$1,false)",[op]);
+    const storageRead=async path=>(await db.query('select name from storage.objects where bucket_id=$1 and name=$2',[bucket,path])).rows;
+    const storageInsert=(path, owner, n, mime='application/octet-stream')=>
+      db.query('insert into storage.objects values ($1,$2,$3,$4::jsonb)',[bucket,path,owner,JSON.stringify({size:n,mimetype:mime})]);
+
+    await as(a); await chat('profile',{name:'A',listed:true});
+    await as(b); await chat('profile',{name:'B',listed:true});
+    const bId=(await chat('list')).profile.id;
+    await as(c); await chat('profile',{name:'C',listed:true});
+    const cId=(await chat('list')).profile.id;
+    await as(a);
+    const id=(await chat('group',{name:'Study',listed:false})).id;
+    await chat('invite',{id,person:bId});
+    await chat('send',{id,text:'regular text'});
+    await assert.rejects(()=>share('send_data',{id,kind:'schedule',rows:[{...schedule[0],password:'do-not-share'}]}),/Invalid shared data/);
+    await assert.rejects(()=>share('send_data',{id,kind:'schedule',rows:[{...schedule[0],day:0}]}),/Invalid shared data/);
+    await assert.rejects(()=>share('send_data',{id,kind:'exams',rows:[{...exams[0],start:"1797307200"}]}),/Invalid shared data/);
+    await assert.rejects(()=>share('send_data',{id,kind:'exams',rows:[]}),/Invalid shared data/);
+    await share('send_data',{id,kind:'schedule',rows:schedule});
+    await share('send_data',{id,kind:'exams',rows:exams});
+    await assert.rejects(()=>share('reserve_file',{id,name:'../private.png',size:4}),/Invalid file/);
+    await assert.rejects(()=>share('reserve_file',{id,name:'too large.zip',size:20971521}),/File size limit/);
+    const {path}=await share('reserve_file',{id,name:'график.pdf',size:4});
+    assert.equal(path.split('/')[0],id);
+    assert.ok(!path.includes(a));
+    await assert.rejects(()=>share('send_file',{id,path}),/Upload incomplete/);
+
+    await as(b); await storageOp('storage.object.upload');
+    await assert.rejects(()=>storageInsert(path,b,4),/row-level security/);
+    await assert.rejects(()=>share('send_file',{id,path}),/Attachment unavailable/);
+    await as(a); await storageOp('storage.object.upload');
+    await storageInsert(path,a,4);
+    await storageOp('storage.object.get_authenticated');
+    assert.deepEqual(await storageRead(path),[]);
+    assert.deepEqual(await share('send_file',{id,path}),{ok:true});
+    assert.deepEqual(await share('send_file',{id,path}),{ok:true}); // network retry is idempotent
+    await storageOp('storage.object.delete');
+    assert.equal((await db.query('delete from storage.objects where name=$1',[path])).affectedRows,0);
+    await share('cancel_file',{id,path});
+    await chat('invite',{id,person:cId});
+
+    await as(b);
+    const {messages}=await share('messages',{id});
+    assert.equal(messages.length,4);
+    assert.equal(messages[0].attachment,undefined);
+    assert.deepEqual(messages[1].attachment,{kind:'schedule'});
+    assert.deepEqual(messages[2].attachment,{kind:'exams'});
+    assert.deepEqual(messages[3].attachment,{kind:'file',name:'график.pdf',size:4,path});
+    assert.equal((await chat('messages',{id})).messages[3].attachment,undefined);
+    assert.deepEqual(await share('get_data',{id,sequence:messages[1].sequence}),{ok:true,kind:'schedule',rows:schedule});
+    assert.deepEqual(await share('get_data',{id,sequence:messages[2].sequence}),{ok:true,kind:'exams',rows:exams});
+    await assert.rejects(()=>share('get_data',{id,sequence:messages[3].sequence}),/Attachment unavailable/);
+    assert.equal((await share('messages',{id,before:messages[3].sequence})).messages.length,3);
+    for (const op of ['storage.object.sign','storage.object.sign_many','storage.object.list','storage.object.upload_update']) {
+      await storageOp(op); assert.deepEqual(await storageRead(path),[]);
+    }
+    await storageOp('storage.object.get_authenticated');
+    assert.deepEqual(await storageRead(path),[{name:path}]);
+    await as(c);
+    assert.deepEqual((await share('messages',{id})).messages,[]);
+    await assert.rejects(()=>share('get_data',{id,sequence:messages[1].sequence}),/Attachment unavailable/);
+    assert.deepEqual(await storageRead(path),[]);
+    await as(a); await chat('remove',{id,person:bId});
+    await as(b);
+    await assert.rejects(()=>share('messages',{id}),/Conversation unavailable/);
+    assert.deepEqual(await storageRead(path),[]);
+
+    await as(a);
+    const draft=(await share('reserve_file',{id,name:'draft.bin',size:2})).path;
+    await storageOp('storage.object.upload'); await storageInsert(draft,a,3);
+    await assert.rejects(()=>share('send_file',{id,path:draft}),/Upload incomplete/);
+    await storageOp('storage.object.delete');
+    assert.equal((await db.query('delete from storage.objects where name=$1',[draft])).affectedRows,1);
+    await share('cancel_file',{id,path:draft});
+    await storageOp('storage.object.upload');
+    await assert.rejects(()=>storageInsert(draft,a,2),/row-level security/);
+
+    await as('', 'anon'); await storageOp('storage.object.get_authenticated');
+    await assert.rejects(()=>share('messages',{id}),/permission denied/);
+    assert.deepEqual(await storageRead(path),[]);
   } finally { await db.close(); }
 });

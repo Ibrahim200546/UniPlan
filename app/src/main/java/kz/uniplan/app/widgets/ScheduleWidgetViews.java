@@ -154,7 +154,7 @@ final class ScheduleWidgetViews {
     }
 
     static RemoteViews examRings(Context context, AppearancePalette palette, PendingIntent open,
-                                ExamSchedule.Exam exam, int status, Instant now) {
+                                ExamSchedule.Exam exam, int status, Instant now, long elapsed) {
         boolean custom = Build.VERSION.SDK_INT >= 31;
         int surface = custom ? AppearancePalette.blend(0xffedf7f3, palette.accent, .12) : 0xffedf7f3;
         // Contrast is calculated against the darkest possible composite of the light, translucent card.
@@ -173,34 +173,29 @@ final class ScheduleWidgetViews {
         boolean active = exam != null && exam.start().isAfter(now);
         view.setViewVisibility(R.id.widget_exam_rings, active ? View.VISIBLE : View.GONE);
         view.setViewVisibility(R.id.widget_exam_date, active ? View.VISIBLE : View.GONE);
-        // A launcher Chronometer runs below zero when the host delays rollover. Publish only
-        // nonnegative snapshots here; tapping opens the actual foreground second-by-second timer.
+        view.setTextColor(R.id.widget_exam_ring_clock, ink);
+        view.setChronometerCountDown(R.id.widget_exam_ring_clock, true);
+        // AOSP divides the remaining milliseconds by 1000. Use the same ceiling as
+        // ExamSchedule.Remaining, while letting the launcher tick without our process.
+        view.setChronometer(R.id.widget_exam_ring_clock,
+                active ? roundedChronometerBase(now, exam.start(), elapsed) : elapsed,
+                null, active);
         if (!active) {
             view.setTextViewText(R.id.widget_exam_subject, context.getString(status));
             return view;
         }
 
-        int[] faces = {R.id.widget_ring_days, R.id.widget_ring_hours, R.id.widget_ring_minutes, R.id.widget_ring_seconds};
-        int[] labels = {R.id.widget_ring_days_label, R.id.widget_ring_hours_label, R.id.widget_ring_minutes_label, R.id.widget_ring_seconds_label};
-        int[] names = {R.string.exam_days, R.string.exam_hours, R.string.exam_minutes, R.string.exam_seconds};
-        int[] scales = {30, 24, 60, 60};
-        ExamSchedule.Remaining t = ExamSchedule.Remaining.until(now, exam.start());
-        long[] values = {t.days(), t.hours(), t.minutes(), t.seconds()};
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
-        for (int i = 0; i < faces.length; i++) {
-            String number = String.format(locale, "%02d", values[i]);
-            String unit = context.getString(names[i]);
-            view.setImageViewBitmap(faces[i], ExamRingGraphic.draw(number, values[i], scales[i], surface, accent));
-            view.setContentDescription(faces[i], context.getString(R.string.exam_count_unit, unit, number));
-            view.setTextViewText(labels[i], unit);
-            view.setTextColor(labels[i], muted);
-        }
         String when = DateTimeFormatter.ofPattern("d MMM, HH:mm", locale)
                 .format(exam.start().atOffset(ExamSchedule.CAMPUS_OFFSET));
         String room = shortRoom(exam.room());
         view.setTextViewText(R.id.widget_exam_date, room.isEmpty() ? when : when + " · " + room);
         view.setTextViewText(R.id.widget_exam_subject, exam.title());
         return view;
+    }
+
+    static long roundedChronometerBase(Instant now, Instant start, long elapsed) {
+        return elapsed + Math.max(0, start.toEpochMilli() - now.toEpochMilli()) + 999;
     }
 
     private interface WidgetRenderer {

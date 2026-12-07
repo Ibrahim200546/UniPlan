@@ -6,25 +6,41 @@ import java.util.Random;
 import org.junit.Test;
 
 public class GlassColorsTest {
-    @Test public void presetsHaveTranslucentCardsAndReadableBackdrop() {
-        for (int i = 0; i < 4; i++) for (boolean night : new boolean[]{false, true}) {
-            AppearancePalette p = AppearancePalette.preset(i, night);
-            GlassColors.Card card = GlassColors.card(p.card, p);
-            assertTrue((card.fill >>> 24) < 255);
-            assertReadable(p, p.background, GlassColors.backdropTint(p.background, p));
-            checkCard(p, p.card, card, 0xff000000);
-            checkCard(p, p.card, card, 0xffffffff);
+    @Test public void glassFillsAreNeutralAndLeaveMostOfTheBackdropVisible() {
+        for (boolean night : new boolean[]{false, true}) {
+            for (int fill : new int[]{GlassColors.card(night), GlassColors.chrome(night)}) {
+                assertTrue((fill >>> 24) > 0);
+                assertTrue((fill >>> 24) <= 64);
+                assertEquals(night ? 0 : 0xffffff, fill & 0xffffff);
+            }
+            assertEquals(0xffffff, GlassColors.border(night) & 0xffffff);
+            assertTrue((GlassColors.border(night) >>> 24) < 255);
         }
     }
 
-    @Test public void unusualUserPalettesStayReadableAgainstPhotos() {
+    @Test public void glassInkRemainsReadableOnPhotosAndNestedPanels() {
         Random colors = new Random(1264);
-        for (int i = 0; i < 150; i++) {
-            AppearancePalette p = new AppearancePalette(colors.nextInt(), colors.nextInt(), colors.nextInt(), 18);
-            GlassColors.Card card = GlassColors.card(p.card, p);
+        for (boolean night : new boolean[]{false, true}) {
             for (int bg : new int[]{0xff000000, 0xffffffff, 0xff173c62, 0xfffc9d22}) {
-                checkCard(p, p.card, card, bg);
+                checkGlass(night, bg);
             }
+            for (int bg : GlassColors.gradient(night)) checkInk(night, bg);
+            for (int i = 0; i < 200; i++) checkGlass(night, colors.nextInt() | 0xff000000);
+        }
+    }
+
+    private static void checkGlass(boolean night, int backdrop) {
+        int photo = GlassColors.composite(backdrop, GlassColors.scrim(night));
+        int card = GlassColors.composite(photo, GlassColors.card(night));
+        checkInk(night, photo);
+        checkInk(night, card);
+        checkInk(night, GlassColors.composite(card, GlassColors.chrome(night)));
+    }
+
+    private static void checkInk(boolean night, int displayed) {
+        for (int ink : new int[]{GlassColors.foreground(night), GlassColors.muted(night),
+                GlassColors.emphasized(night)}) {
+            assertTrue(AppearancePalette.contrast(ink, displayed) >= 4.5);
         }
     }
 
@@ -40,10 +56,6 @@ public class GlassColorsTest {
                 assertReadable(p, tint.textSurface, AppearancePalette.blend(bg,tint.fill,alpha/255.0));
             }
         }
-    }
-
-    private static void checkCard(AppearancePalette palette, int surface, GlassColors.Card card, int backdrop) {
-        assertReadable(palette, card.textSurface, AppearancePalette.blend(backdrop, surface, (card.fill >>> 24) / 255.0));
     }
 
     private static void assertReadable(AppearancePalette p, int reference, int displayed) {
