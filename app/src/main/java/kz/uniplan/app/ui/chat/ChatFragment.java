@@ -39,6 +39,18 @@ import androidx.lifecycle.Observer;
 import androidx.appcompat.widget.PopupMenu;
 import com.google.android.material.color.MaterialColors;
 import java.text.DateFormat;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.List;
+import kz.uniplan.app.data.chat.ChatAttachmentFiles;
+import kz.uniplan.app.data.chat.ChatShareData;
+import kz.uniplan.app.data.exams.ExamStore;
+import kz.uniplan.app.domain.exams.ExamSchedule;
+import kz.uniplan.app.domain.schedule.ScheduleImport;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -64,6 +76,14 @@ public final class ChatFragment extends Fragment {
     private String pickerUid, pickerRoom;
     private final ActivityResultLauncher<String> photoPicker =
             registerForActivityResult(new ActivityResultContracts.GetContent(), this::pickedPhoto);
+    private ExecutorService attachmentWorker;
+    private AttachmentScope pendingFileSource;
+    private FileToSave pendingFileSave;
+    private boolean attaching;
+    private final ActivityResultLauncher<String[]> filePicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::pickedAttachment);
+    private final ActivityResultLauncher<String> saveFilePicker =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/octet-stream"), this::saveAttachment);
     private static final ChatMemory memory = new ChatMemory();
     private static AuthRepository observedAuth;
     private static final Observer<AuthRepository.Session> forgetOnAuthChange =
@@ -106,6 +126,7 @@ public final class ChatFragment extends Fragment {
         pageWorker=Executors.newSingleThreadExecutor();
         wallpaperWorker=Executors.newSingleThreadExecutor();
         avatarWorker=Executors.newSingleThreadExecutor();
+        attachmentWorker=Executors.newSingleThreadExecutor();
         LinearLayout root=new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         conversationHeader = new LinearLayout(context);
@@ -121,8 +142,9 @@ public final class ChatFragment extends Fragment {
         FrameLayout chatViewport = new FrameLayout(context);
         wallpaper = new ImageView(context);
         wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        wallpaper.setImageAlpha(75); // Retain contrast for text outside the message bubbles.
-        wallpaper.setBackgroundColor(surface());
+        boolean glass = ChatBubble.glass(context);
+        wallpaper.setImageAlpha(glass ? ChatBubble.glassWallpaperAlpha(context) : 75);
+        wallpaper.setBackgroundColor(glass ? ChatBubble.glassWallpaperBase(context) : surface());
         wallpaper.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         wallpaper.setVisibility(View.GONE);
         chatViewport.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
@@ -174,11 +196,11 @@ public final class ChatFragment extends Fragment {
     @Override public void onDestroyView() {
         clearLobby();
         lobbyBack = null;
-        worker.shutdownNow();pageWorker.shutdownNow();wallpaperWorker.shutdownNow();avatarWorker.shutdownNow();
+        worker.shutdownNow();pageWorker.shutdownNow();wallpaperWorker.shutdownNow();avatarWorker.shutdownNow();attachmentWorker.shutdownNow();
         ui.removeCallbacksAndMessages(null);
         wallpaper=null;
         body=null;status=null;messages=null;scroller=null;compose=null;composer=null;conversationHeader=null;
-        busy=false;pageLoading=false;generation++;super.onDestroyView();
+        busy=false;pageLoading=false;attaching=false;generation++;super.onDestroyView();
     }
     private void clearLobby() {
         if (lobbyState != null) lobbyState.dispose();
@@ -188,7 +210,7 @@ public final class ChatFragment extends Fragment {
 
     private void layout() {
         clearLobby();
-        busy=false;pageLoading=false;generation++;
+        busy=false;pageLoading=false;attaching=false;generation++;
         body.removeAllViews();
         showWallpaper(null);
         body.setFocusableInTouchMode(false);
@@ -523,7 +545,7 @@ public final class ChatFragment extends Fragment {
         private void closePanel() {
             hideKeyboard();
             showPanel(Panel.NONE, null);
-            if (!busy) report(0);
+            if (!busy && !attaching) report(0);
             onIdle();
         }
 
@@ -842,17 +864,244 @@ public final class ChatFragment extends Fragment {
         conversationHeader.setVisibility(View.VISIBLE);
     }
 
+    private record AttachmentScope(AuthRepository.Session session, String room, int generation) {}
+    private record FileToSave(AttachmentScope scope, String name, String path, int size) {}
+    private static final class FileSizeException extends IOException {}
+    private interface Transfer<T> { T run() throws Exception; }
+
+    private AttachmentScope attachmentScope() { return new AttachmentScope(session,room,generation); }
+    private boolean attachmentActive(AttachmentScope scope) {
+        return scope != null && body != null && scope.session != null && auth.current() == scope.session
+                && java.util.Objects.equals(scope.room, room) && scope.room != null && generation == scope.generation;
+    }
+
+    private <T> void transfer(AttachmentScope scope, Transfer<T> operation, java.util.function.Consumer<T> success) {
+        if (!attachmentActive(scope) || attaching) return;
+        attaching = true;
+        report(R.string.chat_attach_loading);
+        attachmentWorker.execute(() -> {
+            T value = null;
+            Exception error = null;
+            try { value = operation.run(); }
+            catch (Exception failure) { error = failure; }
+            T result = value;
+            Exception problem = error;
+            ui.post(() -> {
+                if (!attachmentActive(scope)) return;
+                attaching = false;
+                if (problem == null) { report(0); success.accept(result); }
+                else if (problem instanceof FileSizeException) report(R.string.chat_attach_limit);
+                else if (problem instanceof ChatApi.Failure && ((ChatApi.Failure)problem).missingBackend)
+                    report(R.string.chat_backend_missing);
+                else report(R.string.chat_attach_error);
+            });
+        });
+    }
+
+    private void attachMenu() {
+        if (attaching || pendingFileSource != null || pendingFileSave != null) return;
+        AttachmentScope scope = attachmentScope();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.chat_attach_title)
+                .setItems(new CharSequence[]{getText(R.string.chat_attach_file),getText(R.string.chat_attach_data)},
+                        (d,which)->{
+                            if (!attachmentActive(scope)) return;
+                            if (which == 0) {
+                                pendingFileSource = scope;
+                                try { filePicker.launch(new String[]{"*/*"}); }
+                                catch (android.content.ActivityNotFoundException missing) {
+                                    pendingFileSource = null; report(R.string.chat_attach_error);
+                                }
+                            } else new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                                    .setTitle(R.string.chat_attach_data)
+                                    .setItems(new CharSequence[]{getText(R.string.chat_attach_schedule),getText(R.string.chat_attach_exams)},
+                                            (d2,data)->prepareSharedData(scope,data==0 ? ChatShareData.SCHEDULE : ChatShareData.EXAMS))
+                                    .setNegativeButton(R.string.chat_attach_cancel,null).show();
+                        })
+                .setNegativeButton(R.string.chat_attach_cancel,null).show();
+    }
+
+    private void pickedAttachment(Uri uri) {
+        AttachmentScope scope = pendingFileSource;
+        pendingFileSource = null;
+        if (uri == null || !"content".equals(uri.getScheme()) || !attachmentActive(scope)) return;
+        Context ctx = requireContext().getApplicationContext();
+        transfer(scope, () -> ChatAttachmentMenu.fileName(ctx.getContentResolver(),uri), name ->
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.chat_attach_file)
+                        .setMessage(getString(R.string.chat_attach_file_confirm,name))
+                        .setNegativeButton(R.string.chat_attach_cancel,null)
+                        .setPositiveButton(R.string.chat_attach_send,(d,w)->sendFile(scope,ctx,uri,name))
+                        .show());
+    }
+
+    private void sendFile(AttachmentScope scope, Context ctx, Uri uri, String name) {
+        ChatApi client = api;
+        transfer(scope, () -> {
+            File local = File.createTempFile("chat-out-", ".part", ctx.getCacheDir());
+            String path = null;
+            try {
+                long size;
+                try (InputStream in = ctx.getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(local)) {
+                    if (in == null) throw new IOException("No file");
+                    try { size = ChatAttachmentFiles.copy(in, out, ChatShareData.FILE_LIMIT); }
+                    catch (ChatAttachmentFiles.LimitExceeded sizeError) { throw new FileSizeException(); }
+                }
+                if (size <= 0) throw new FileSizeException();
+                path = client.share(scope.session,"reserve_file",args("id",scope.room,"name",name,"size",size)).getString("path");
+                client.upload(scope.session,scope.room,path,local);
+                client.share(scope.session,"send_file",args("id",scope.room,"path",path));
+                return true;
+            } catch (Exception error) {
+                if (path != null) {
+                    try {
+                        // DELETE policy permits only a draft; an already published upload stays intact.
+                        client.deleteDraft(scope.session,scope.room,path);
+                        client.share(scope.session,"cancel_file",args("id",scope.room,"path",path));
+                    } catch (Exception cleanup) { /* Draft quota and expiry are enforced by the server. */ }
+                }
+                throw error;
+            } finally { local.delete(); }
+        }, ignored -> attachmentSent(scope));
+    }
+
+    private void attachmentSent(AttachmentScope scope) {
+        memory.invalidateLobby(scope.session);
+        memory.invalidateLatest(scope.session,scope.room);
+        if (attachmentActive(scope)) fetchPage(0,true,true);
+    }
+
+    private void prepareSharedData(AttachmentScope scope, String kind) {
+        if (!attachmentActive(scope) || attaching) return;
+        Context ctx = requireContext().getApplicationContext();
+        if (ChatShareData.SCHEDULE.equals(kind)) {
+            UniPlanApp.get(ctx).data().shareSchedule(scope.session,(entries,error)->{
+                if (!attachmentActive(scope)) return;
+                if (error != null || entries == null) {report(R.string.chat_attach_error);return;}
+                try { confirmSharedData(scope,kind,ChatShareData.schedule(entries),entries,List.of()); }
+                catch (JSONException invalid) { report(R.string.chat_attach_data_limit); }
+            });
+        } else {
+            transfer(scope,()->new ExamStore(ctx,scope.session.uid).read(),exams->{
+                try { confirmSharedData(scope,kind,ChatShareData.exams(exams),List.of(),exams); }
+                catch (JSONException invalid) { report(R.string.chat_attach_data_limit); }
+            });
+        }
+    }
+
+    private void confirmSharedData(AttachmentScope scope, String kind, JSONArray rows,
+                                   List<ScheduleImport.Entry> schedule, List<ExamSchedule.Exam> exams) {
+        ChatApi client = api;
+        ChatAttachmentMenu.preview(requireContext(),kind,schedule,exams,true,()->
+                transfer(scope,()->client.share(scope.session,"send_data",args("id",scope.room,"kind",kind,"rows",rows)),
+                        ignored->attachmentSent(scope)));
+    }
+
+    private void previewReceivedData(AttachmentScope scope, String kind, long sequence) {
+        ChatApi client = api;
+        transfer(scope,()->{
+            JSONObject shared = client.share(scope.session,"get_data",args("id",scope.room,"sequence",sequence));
+            if (!kind.equals(shared.getString("kind"))) throw new IOException("Unexpected attachment type");
+            JSONArray rows = shared.getJSONArray("rows");
+            return ChatShareData.SCHEDULE.equals(kind)
+                    ? new SharedPreview(ChatShareData.decodeSchedule(rows),List.of())
+                    : new SharedPreview(List.of(),ChatShareData.decodeExams(rows));
+        }, preview->ChatAttachmentMenu.preview(requireContext(),kind,preview.schedule,preview.exams,false,
+                ()->addReceivedData(scope,kind,preview)));
+    }
+
+    private record SharedPreview(List<ScheduleImport.Entry> schedule, List<ExamSchedule.Exam> exams) {}
+
+    private void addReceivedData(AttachmentScope scope, String kind, SharedPreview data) {
+        if (!attachmentActive(scope) || attaching) return;
+        Context ctx = requireContext();
+        if (ChatShareData.SCHEDULE.equals(kind)) {
+            attaching = true;
+            report(R.string.chat_attach_loading);
+            UniPlanApp.get(ctx).data().importSharedSchedule(scope.session,data.schedule,(outcome,error)->{
+                if (!attachmentActive(scope)) return;
+                attaching = false;
+                if (error != null || outcome == null) report(R.string.chat_attach_error);
+                else reportAttachmentCount(outcome.added,outcome.duplicates);
+            });
+        } else {
+            try {
+                ExamStore store = new ExamStore(ctx,scope.session.uid);
+                List<ExamSchedule.Exam> existing = store.read();
+                // Existing records win if time and title match, preserving the destination's room.
+                List<ExamSchedule.Exam> merged = ExamSchedule.merge(data.exams, existing);
+                if (!attachmentActive(scope)) return;
+                if (merged.size() > existing.size()) store.write(merged);
+                int added = Math.max(0,merged.size() - existing.size());
+                reportAttachmentCount(added,data.exams.size()-added);
+            } catch (IllegalArgumentException full) { report(R.string.chat_attach_exam_full); }
+            catch (RuntimeException failed) { report(R.string.chat_attach_error); }
+        }
+    }
+
+    private void reportAttachmentCount(int added,int repeats) {
+        report(0);
+        Toast.makeText(requireContext(),getString(R.string.chat_attach_count,added,repeats),Toast.LENGTH_LONG).show();
+    }
+
+    private void chooseSaveAttachment(FileToSave file) {
+        if (!attachmentActive(file.scope) || attaching || pendingFileSave != null || pendingFileSource != null) return;
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.chat_attach_title)
+                .setMessage(getString(R.string.chat_attach_save_confirm,file.name))
+                .setNegativeButton(R.string.chat_attach_cancel,null)
+                .setPositiveButton(R.string.chat_attach_save,(d,w)->{
+                    if (!attachmentActive(file.scope)) return;
+                    pendingFileSave = file;
+                    try { saveFilePicker.launch(file.name); }
+                    catch (android.content.ActivityNotFoundException missing) {
+                        pendingFileSave = null;report(R.string.chat_attach_error);
+                    }
+                }).show();
+    }
+
+    private void saveAttachment(Uri uri) {
+        FileToSave file = pendingFileSave;
+        pendingFileSave = null;
+        if (file == null || uri == null || !"content".equals(uri.getScheme()) || !attachmentActive(file.scope)) return;
+        ChatApi client = api;
+        Context ctx = requireContext().getApplicationContext();
+        transfer(file.scope,()->{
+            File local = File.createTempFile("chat-in-", ".part", ctx.getCacheDir());
+            try {
+                client.download(file.scope.session,file.scope.room,file.path,file.size,local);
+                if (auth.current() != file.scope.session) throw new IOException("Session changed");
+                try (InputStream in = new FileInputStream(local);
+                     OutputStream out = ctx.getContentResolver().openOutputStream(uri,"wt")) {
+                    if (out == null) throw new IOException("Cannot save");
+                    if (ChatAttachmentFiles.copy(in,out,file.size) != file.size) throw new IOException("Download changed");
+                }
+                return true;
+            } catch (Exception failure) {
+                // ACTION_CREATE_DOCUMENT just created this file; best effort remove an incomplete result.
+                try { android.provider.DocumentsContract.deleteDocument(ctx.getContentResolver(),uri); }
+                catch (Exception ignored) {}
+                throw failure;
+            } finally { local.delete(); }
+        }, ignored -> Toast.makeText(requireContext(),R.string.chat_attach_saved,Toast.LENGTH_SHORT).show());
+    }
+
     private void setupComposer(String id) {
         Context context = requireContext();
+        boolean glass = ChatBubble.glass(context);
         composer.setBackgroundColor(surface());
         composer.addView(separator());
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.BOTTOM);
         row.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams paperclip = new LinearLayout.LayoutParams(dp(48), dp(48));
+        paperclip.setMarginEnd(dp(4));
+        row.addView(action(R.drawable.ic_chat_attach, R.string.chat_attach_title, Color.TRANSPARENT, ink(), this::attachMenu), paperclip);
         compose = new EditText(context);
         compose.setHint(R.string.chat_message_hint);
         compose.setTextColor(ink());
-        compose.setHintTextColor(MaterialColors.layer(surface(), ink(), .76f));
+        compose.setHintTextColor(glass ? ChatBubble.glassMuted(context) : MaterialColors.layer(surface(), ink(), .76f));
         compose.setTextSize(16);
         compose.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -861,7 +1110,7 @@ public final class ChatFragment extends Fragment {
         compose.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2000)});
         compose.setPadding(dp(15), dp(11), dp(15), dp(11));
         GradientDrawable fieldBackground = ChatBubble.shape(context, MaterialColors.layer(surface(), ink(), .05f), 23);
-        fieldBackground.setStroke(dp(1), MaterialColors.layer(surface(), ink(), .20f));
+        fieldBackground.setStroke(dp(1), glass ? ChatBubble.glassBorder(context) : MaterialColors.layer(surface(), ink(), .20f));
         compose.setBackground(fieldBackground);
         compose.setText(memory.draft(session, id));
         compose.setSelection(compose.length());
@@ -941,7 +1190,7 @@ public final class ChatFragment extends Fragment {
         pageWorker.execute(() -> {
             JSONArray values = null;
             Exception error = null;
-            try { values = client.call(expected, "messages", args("id", id, "before", requestedBefore)).getJSONArray("messages"); }
+            try { values = client.messages(expected, args("id", id, "before", requestedBefore)).getJSONArray("messages"); }
             catch (Exception failure) { error = failure; }
             final JSONArray response = values;
             final Exception problem = error;
@@ -950,15 +1199,15 @@ public final class ChatFragment extends Fragment {
                 pageLoading = false;
                 if (problem != null) {
                     if (accessDenied(problem)) forgetRoom();
-                    else if (!busy) reportError(problem);
+                    else if (!busy && !attaching) reportError(problem);
                     return;
                 }
                 try {
                     renderMessages(response, requestedBefore, indicate);
                     before = requestedBefore;
                     if (requestedBefore == 0) memory.saveLatest(expected, id, response.toString(), SystemClock.elapsedRealtime());
-                    if (!busy) report(0);
-                } catch (JSONException failure) { if (!busy) report(R.string.chat_error); }
+                    if (!busy && !attaching) report(0);
+                } catch (JSONException failure) { if (!busy && !attaching) report(R.string.chat_error); }
             });
         });
     }
@@ -986,8 +1235,28 @@ public final class ChatFragment extends Fragment {
                 shownDay = sent.toLocalDate();
                 messages.addView(ChatBubble.day(context, date.format(instant)));
             }
-            messages.addView(ChatBubble.message(context, mine, author, value.getString("text"),
-                    instant == null ? "" : clock.format(instant)));
+            String text = value.getString("text");
+            Runnable openAttachment = null;
+            JSONObject attachment = value.optJSONObject("attachment");
+            if (attachment != null) {
+                String kind = attachment.optString("kind");
+                AttachmentScope scope = attachmentScope();
+                long sequence = value.getLong("sequence");
+                if (ChatAttachmentMenu.known(kind)) {
+                    text = getString(ChatAttachmentMenu.label(kind));
+                    openAttachment = () -> previewReceivedData(scope,kind,sequence);
+                } else if (ChatShareData.FILE.equals(kind)) {
+                    String path = attachment.optString("path");
+                    int size = attachment.optInt("size",-1);
+                    if (size > 0 && size <= ChatShareData.FILE_LIMIT && ChatAttachmentFiles.validPath(scope.room,path)) {
+                        text = ChatShareData.filename(attachment.optString("name"));
+                        FileToSave file = new FileToSave(scope,text,path,size);
+                        openAttachment = () -> chooseSaveAttachment(file);
+                    }
+                }
+            }
+            messages.addView(ChatBubble.message(context, mine, author, text,
+                    instant == null ? "" : clock.format(instant),openAttachment));
         }
         rendered=digest;
         ((Button)messages.getTag()).setVisibility(hasMore ? View.VISIBLE : View.GONE);

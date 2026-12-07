@@ -1,6 +1,6 @@
 package kz.uniplan.app.util;
 
-/** Colors for an optional frosted-glass look; no GPU blur or opaque backdrop assumptions. */
+/** Neutral glass surfaces and separately computed contrast for arbitrary wallpapers. */
 final class GlassColors {
     static final class Card {
         final int fill, textSurface;
@@ -9,21 +9,40 @@ final class GlassColors {
 
     private GlassColors() {}
 
-    static int backdropTint(int surface, AppearancePalette palette) {
-        int foreground = palette.foregroundOn(surface);
-        int muted = palette.mutedOn(surface);
-        int accent = palette.accentOn(surface);
-        int toward = AppearancePalette.ink(surface) == 0xff000000 ? 0xffffffff : 0xff000000;
-        int highlight = AppearancePalette.blend(palette.accent, toward, 0.58);
-        for (int percent = 16; percent > 0; percent--) {
-            int tint = AppearancePalette.blend(surface, highlight, percent / 100.0);
-            if (readable(tint, foreground, muted, accent)) return tint;
-        }
-        return surface;
+    // A neutral base scrim keeps every label readable even over the worst possible photo.
+    // Each panel only adds a light veil, rather than re-applying a solid card color.
+    static int scrim(boolean night) { return neutral(night, night ? 150 : 140); }
+
+    static int textSurface(boolean night) {
+        return composite(night ? 0xffffffff : 0xff000000, scrim(night));
     }
 
-    static Card card(int surface, AppearancePalette palette) {
-        return safeTint(surface, palette, 226, 4);
+    static int neutral(boolean night, int alpha) {
+        return (alpha << 24) | (night ? 0 : 0xffffff);
+    }
+
+    static int card(boolean night) { return neutral(night, night ? 29 : 47); }
+
+    static int chrome(boolean night) { return neutral(night, night ? 37 : 63); }
+
+    static int border(boolean night) { return night ? 0x55ffffff : 0xd0ffffff; }
+
+    static int foreground(boolean night) { return night ? 0xfffafafa : 0xff151515; }
+
+    static int muted(boolean night) {
+        return AppearancePalette.legible(night ? 0xffe5e5e5 : 0xff3f3f3f, textSurface(night));
+    }
+
+    static int emphasized(boolean night) { return night ? 0xffffffff : 0xff000000; }
+
+    static int composite(int backdrop, int overlay) {
+        return AppearancePalette.blend(backdrop, overlay, (overlay >>> 24) / 255.0);
+    }
+
+    static int[] gradient(boolean night) {
+        int veil = scrim(night);
+        return new int[]{composite(0xff7862f2, veil), composite(0xff168fdf, veil),
+                composite(0xff4e8cdb, veil), composite(0xff9975e9, veil)};
     }
 
     static Card photo(AppearancePalette palette) {

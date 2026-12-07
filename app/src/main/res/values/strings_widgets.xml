@@ -18,5 +18,5 @@
     <string name="widget_exam_unavailable">Емтихан кестесі қолжетімсіз</string>
     <string name="widget_exam_days">%1$d күн %2$d сағ</string>
     <string name="widget_exam_rings_title">Шеңберлі емтихан таймері</string>
-    <string name="widget_exam_rings_description">Келесі емтиханға дейінгі күн, сағат, минут және секунд шеңберлері</string>
+    <string name="widget_exam_rings_description">Келесі емтиханға дейінгі шеңберлі таймер нақты уақытта жаңарады</string>
 </resources>

@@ -1,6 +1,7 @@
 package kz.uniplan.app.data.chat;
 
 import java.io.IOException;
+import java.io.File;
 import org.json.JSONObject;
 import kz.uniplan.app.BuildConfig;
 import kz.uniplan.app.data.auth.AuthRepository;
@@ -30,6 +31,47 @@ public final class ChatApi {
         if(!response.successful()) throw new Failure(response.status, response.json.optString("code"));
         if(!response.json.optBoolean("ok")) throw new IOException("Invalid chat response");
         return response.json;
+    }
+
+    public JSONObject share(AuthRepository.Session session, String op, JSONObject input) throws Exception {
+        String token = token(session);
+        SupabaseHttp.Response response = transport.request("POST", "/rest/v1/rpc/uniplan_chat_share",
+                new JSONObject().put("op", op).put("input", input), token);
+        verify(session);
+        if (!response.successful()) throw new Failure(response.status, response.json.optString("code"));
+        if (!response.json.optBoolean("ok")) throw new IOException("Invalid attachment response");
+        return response.json;
+    }
+
+    public JSONObject messages(AuthRepository.Session session, JSONObject input) throws Exception {
+        try {
+            return share(session, "messages", input);
+        } catch (Failure problem) {
+            if (!problem.missingBackend) throw problem;
+            return call(session, "messages", input);
+        }
+    }
+
+    public void upload(AuthRepository.Session session, String room, String path, File file) throws Exception {
+        ChatAttachmentFiles.upload(token(session), room, path, file);
+        verify(session);
+    }
+
+    public void download(AuthRepository.Session session, String room, String path, int size, File file) throws Exception {
+        ChatAttachmentFiles.download(token(session), room, path, size, file);
+        verify(session);
+    }
+
+    public void deleteDraft(AuthRepository.Session session, String room, String path) throws Exception {
+        ChatAttachmentFiles.delete(token(session), room, path);
+        verify(session);
+    }
+
+    private String token(AuthRepository.Session session) throws Exception {
+        verify(session);
+        String token = auth.accessToken();
+        verify(session);
+        return token;
     }
 
     public byte[] photo(AuthRepository.Session session, String operation, String room, byte[] jpeg) throws Exception {

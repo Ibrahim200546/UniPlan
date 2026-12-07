@@ -73,6 +73,22 @@ public final class ChatBubbleTest {
         }
     }
 
+    @Test public void attachmentIsAnAccessibleButtonAndOpensOnlyWhenTapped() {
+        Context context = themed(false);
+        java.util.concurrent.atomic.AtomicInteger taps = new java.util.concurrent.atomic.AtomicInteger();
+        FrameLayout row = (FrameLayout) ChatBubble.message(context, false, "Айша", "Кесте",
+                "08:05", taps::incrementAndGet);
+        measure(context,row,280);
+        View action = bubble(row).getChildAt(1);
+        assertTrue(action instanceof android.widget.Button);
+        assertEquals("Кесте",((TextView)action).getText().toString());
+        assertTrue(action.isClickable());
+        assertTrue(action.getWidth() < row.getWidth());
+        assertEquals(0,taps.get());
+        assertTrue(action.performClick());
+        assertEquals(1,taps.get());
+    }
+
     @Test public void serverDateIsConvertedToLocalDayAndInvalidValuesAreIgnored() {
         ZoneId zone = ZoneId.of("Asia/Almaty");
         assertEquals(LocalDate.of(2026, 12, 5),

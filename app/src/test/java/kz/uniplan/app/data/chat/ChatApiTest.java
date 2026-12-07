@@ -46,6 +46,37 @@ public final class ChatApiTest {
         assertTrue(api.call(auth.current,"group",new JSONObject().put("name","Ұлттық топ")).getBoolean("ok"));
     }
 
+    @Test public void attachmentsUseDedicatedRpcAndDoNotLeakIdentity() throws Exception {
+        Auth auth = new Auth();
+        ChatApi api = new ChatApi(auth,(method,path,body,token)->{
+            assertEquals("POST",method);
+            assertEquals("/rest/v1/rpc/uniplan_chat_share",path);
+            assertEquals("access",token);
+            assertEquals("get_data",body.optString("op"));
+            assertEquals(123,body.optJSONObject("input").optLong("sequence"));
+            assertFalse(body.toString().contains(auth.current.uid));
+            return new SupabaseHttp.Response(200,"{\"ok\":true,\"kind\":\"exams\"}");
+        });
+        assertEquals("exams",api.share(auth.current,"get_data",new JSONObject().put("id","room").put("sequence",123L)).getString("kind"));
+    }
+
+    @Test public void messageReadFallsBackOnlyIfAttachmentRpcIsMissing() throws Exception {
+        Auth auth = new Auth();
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        ChatApi api = new ChatApi(auth,(method,path,body,token)->{
+            paths.add(path);
+            if (path.endsWith("_share")) return new SupabaseHttp.Response(404,"{\"code\":\"PGRST202\"}");
+            return new SupabaseHttp.Response(200,"{\"ok\":true,\"messages\":[]}");
+        });
+        assertEquals(0,api.messages(auth.current,new JSONObject().put("id","room")).getJSONArray("messages").length());
+        assertEquals(java.util.List.of("/rest/v1/rpc/uniplan_chat_share","/rest/v1/rpc/uniplan_chat"),paths);
+        ChatApi forbidden = new ChatApi(auth,(method,path,body,token)->{
+            assertTrue(path.endsWith("_share"));
+            return new SupabaseHttp.Response(403,"{\"code\":\"42501\"}");
+        });
+        assertTrue(assertThrows(ChatApi.Failure.class,()->forbidden.messages(auth.current,new JSONObject())).accessDenied);
+    }
+
     @Test public void cancelsBeforeRequestWhenAuthEpochChanges() {
         Auth auth=new Auth();auth.switchOnToken=true;
         ChatApi api=new ChatApi(auth,(m,p,b,t)->{throw new AssertionError("request must not leave device");});

@@ -206,8 +206,33 @@ public final class StudyRepository {
             return e.id;
         },callback);
     }
+    /** Read the selected account's timetable as one worker snapshot without exposing IDs or meeting URLs. */
+    public void shareSchedule(Session expected,Result<List<ScheduleImport.Entry>> callback) {
+        if(expected==null||auth.current()!=expected){main.post(()->callback.done(null,"session"));return;}
+        execute(false,uid->{
+            if(auth.current()!=expected)throw new Failure("session");
+            Map<Long,String> names=new HashMap<>();
+            for(SubjectEntity item:dao.subjects(uid))names.put(item.id,item.name);
+            List<ScheduleImport.Entry> entries=new ArrayList<>();
+            for(LessonEntity item:dao.lessons(uid)){
+                String name=names.get(item.subjectId);
+                if(name==null) continue;
+                entries.add(new ScheduleImport.Entry(entries.size()+1,item.dayOfWeek,item.lessonNumber,
+                        item.startMinute,item.endMinute,name,item.lessonType,item.teacher,item.room,""));
+            }
+            return List.copyOf(entries);
+        },callback);
+    }
+
     /** One transaction, additions only, with identity fixed to the preview's session. */
     public void importSchedule(Session expected,List<ScheduleImport.Entry> entries,Result<ScheduleImport.Outcome> callback) {
+        importSchedule(expected,entries,false,callback);
+    }
+    public void importSharedSchedule(Session expected,List<ScheduleImport.Entry> entries,Result<ScheduleImport.Outcome> callback) {
+        importSchedule(expected,entries,true,callback);
+    }
+    private void importSchedule(Session expected,List<ScheduleImport.Entry> entries,boolean shared,
+                                Result<ScheduleImport.Outcome> callback) {
         List<ScheduleImport.Entry> snapshot=new ArrayList<>(entries);
         if(expected==null||auth.current()!=expected){main.post(()->callback.done(null,"session"));return;}
         execute(true,uid->{
@@ -216,7 +241,7 @@ public final class StudyRepository {
             Map<String,SubjectEntity> subjectsByName=new HashMap<>();
             for(SubjectEntity subject:dao.subjects(uid))subjectsByName.putIfAbsent(ScheduleImport.key(subject.name),subject);
             Set<String> known=new HashSet<>();
-            for(LessonEntity lesson:dao.lessons(uid))known.add(lessonKey(lesson));
+            for(LessonEntity lesson:dao.lessons(uid))known.add(lessonKey(lesson,shared));
             int added=0,duplicates=0,created=0;
             int[] colors={0xff4c927b,0xff7762b4,0xffbd8641,0xffb56787};
             for(ScheduleImport.Entry entry:snapshot) {
@@ -229,21 +254,21 @@ public final class StudyRepository {
                 }
                 LessonEntity lesson=new LessonEntity();lesson.ownerUid=uid;lesson.subjectId=subject.id;
                 lesson.dayOfWeek=entry.day;lesson.startMinute=entry.start;lesson.endMinute=entry.end;lesson.lessonNumber=entry.number;
-                lesson.lessonType=entry.type;lesson.teacher=entry.teacher;lesson.room=entry.room;lesson.meetingUrl=entry.url;
-                if(!known.add(lessonKey(lesson))){duplicates++;continue;}
+                lesson.lessonType=entry.type;lesson.teacher=entry.teacher;lesson.room=entry.room;lesson.meetingUrl=shared?"":entry.url;
+                if(!known.add(lessonKey(lesson,shared))){duplicates++;continue;}
                 dao.insertLesson(lesson);added++;
             }
             if(auth.current()!=expected)throw new Failure("session");
             return new ScheduleImport.Outcome(added,duplicates,created);
         },callback);
     }
-    private static String lessonKey(LessonEntity l) {
+    private static String lessonKey(LessonEntity l,boolean shared) {
         // Delimited lengths prevent user text from creating ambiguous concatenations.
         StringBuilder key=new StringBuilder(l.subjectId+":"+l.dayOfWeek+":"+l.startMinute+":"+l.endMinute+":"+l.lessonNumber+":");
         for(String field:new String[]{l.lessonType,l.teacher,l.room}){
             String value=ScheduleImport.key(field);key.append(value.length()).append(':').append(value);
         }
-        String url=l.meetingUrl.trim();key.append(url.length()).append(':').append(url);
+        String url=shared?"":l.meetingUrl.trim();key.append(url.length()).append(':').append(url);
         return key.toString();
     }
     public void saveNote(NoteEntity value,Result<Long> callback) {

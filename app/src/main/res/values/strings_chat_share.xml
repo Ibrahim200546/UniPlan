@@ -1,0 +1,25 @@
+<resources>
+    <string name="chat_attach_title">Тіркеме</string>
+    <string name="chat_attach_file">Файл жіберу</string>
+    <string name="chat_attach_data">Деректерді жіберу</string>
+    <string name="chat_attach_schedule">Кесте</string>
+    <string name="chat_attach_exams">Емтихандар</string>
+    <string name="chat_attach_send">Жіберу</string>
+    <string name="chat_attach_preview">Алдын ала қарау</string>
+    <string name="chat_attach_add">Қосу</string>
+    <string name="chat_attach_cancel">Бас тарту</string>
+    <string name="chat_attach_save">Сақтау</string>
+    <string name="chat_attach_loading">Тіркеме өңделуде…</string>
+    <string name="chat_attach_error">Тіркемені өңдеу мүмкін болмады.</string>
+    <string name="chat_attach_limit">Файл бос болмауы және 20 МБ-тан аспауы керек.</string>
+    <string name="chat_attach_data_limit">Деректерді жіберу мүмкін емес: тізім бос немесе өлшем шегінен асады.</string>
+    <string name="chat_attach_file_confirm">«%1$s» файлы осы чатқа жіберіледі. Шегі: 20 МБ.</string>
+    <string name="chat_attach_save_confirm">«%1$s» файлын қайда сақтайтыныңызды таңдаңыз. Файл автоматты түрде ашылмайды.</string>
+    <string name="chat_attach_exam_full">Емтихандар тізіміне ең көбі 200 жазба қосуға болады.</string>
+    <string name="chat_attach_count">Қосылды: %1$d • Қайталанғаны: %2$d</string>
+    <string name="chat_attach_saved">Файл сақталды.</string>
+    <string name="chat_attach_schedule_out">Чатқа пән, сабақ уақыты, оқытушы және аудитория жіберіледі. Кездесу сілтемелері жіберілмейді.</string>
+    <string name="chat_attach_exam_out">Чатқа емтихан атауы, уақыты және аудитория жіберіледі.</string>
+    <string name="chat_attach_add_info">Бар жазбалар сақталады. Қайталанатын жазбалар қосылмайды.</string>
+    <string name="chat_attach_exam_zone">Емтихан уақыты Қазақстан уақытымен (UTC+5) көрсетілген.</string>
+</resources>

@@ -1,9 +1,10 @@
 package kz.uniplan.app.widgets;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
@@ -14,9 +15,9 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.Chronometer;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
+import java.util.concurrent.TimeUnit;
 import java.time.Instant;
 import java.util.List;
 import kz.uniplan.app.R;
@@ -25,7 +26,9 @@ import kz.uniplan.app.domain.exams.ExamSchedule;
 import kz.uniplan.app.util.AppearancePalette;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -71,37 +74,56 @@ public class ExamCountdownWidgetTest {
         assertEquals(now.plusSeconds(60), ExamWidgetUpdates.refreshAt(now, now.plusSeconds(60)));
     }
 
-    @Test public void secondWidgetRendersFourAccessibleRingsWithTheSubjectBeneath() {
-        View view = renderRings(exam(now.plusSeconds(86_400 + 2 * 3600 + 3 * 60 + 4),
-                "Ақпараттық технологиядағы нейрондық желілер"), 0, now, false);
-        int[] ids = {R.id.widget_ring_days, R.id.widget_ring_hours, R.id.widget_ring_minutes, R.id.widget_ring_seconds};
-        int[] labels = {R.string.exam_days, R.string.exam_hours, R.string.exam_minutes, R.string.exam_seconds};
-        for (int i = 0; i < ids.length; i++) {
-            ImageView face = view.findViewById(ids[i]);
-            assertTrue(face.getDrawable() != null);
-            assertEquals(context.getString(R.string.exam_count_unit, context.getString(labels[i]), "0"+(i+1)),
-                    face.getContentDescription().toString());
-        }
+    @Test public void circularWidgetPublishesNativeClockForDistantExamWithSubjectBelow() {
+        Instant start = now.plusSeconds(86_400 + 2 * 3600 + 3 * 60 + 4);
+        long elapsed = SystemClock.elapsedRealtime();
+        View view = renderRings(exam(start, "Ақпараттық технологиядағы нейрондық желілер"),
+                0, now, false, elapsed);
+        Chronometer clock = view.findViewById(R.id.widget_exam_ring_clock);
+        assertTrue(clock.isCountDown());
+        assertEquals(View.VISIBLE, view.findViewById(R.id.widget_exam_rings).getVisibility());
+        assertEquals(elapsed + 93_784_999, clock.getBase());
+        assertEquals("26:03:04", clock.getText().toString());
         assertEquals("Ақпараттық технологиядағы нейрондық желілер", text(view, R.id.widget_exam_subject));
-        assertNull(view.findViewById(R.id.widget_exam_clock));
     }
 
-    @Test public void circularWidgetShowsASnapshotAndClearsExpiredOrSignedOutContent() {
+    @Test public void circularDigitTicksInLauncherViewWithoutAWidgetRefresh() {
+        // Mount the exact RemoteViews layout on a host Activity and advance its main looper.
+        try (var host = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = host.get();
+            View widget = renderRings(exam(now.plusSeconds(65), "3D Max"), 0, now, false);
+            activity.setContentView(widget);
+            host.visible();
+            // Robolectric does not deliver the launcher's window-visibility transition.
+            // Deliver that lifecycle event; do not start or directly tick the clock in the test.
+            widget.dispatchWindowVisibilityChanged(View.VISIBLE);
+            Chronometer clock = widget.findViewById(R.id.widget_exam_ring_clock);
+            assertTrue(clock.isShown());
+            assertEquals("01:05", clock.getText().toString());
+            ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+            assertEquals("01:03", clock.getText().toString());
+        }
+    }
+
+    @Test public void bothDisplayTheSameRemainingWholeSecondAtAnyPhase() {
+        Instant start = now.plusSeconds(65);
+        for (long millis : new long[]{0, 1, 498, 999, 1_000, 64_999}) {
+            Instant sample = now.plusMillis(millis);
+            ExamSchedule.Remaining inApp = ExamSchedule.Remaining.until(sample, start);
+            long expected = inApp.minutes() * 60L + inApp.seconds();
+            long elapsed = 7000 + millis;
+            assertEquals(expected, (ScheduleWidgetViews.roundedChronometerBase(sample, start, elapsed)
+                    - elapsed) / 1_000);
+        }
+    }
+
+    @Test public void circularWidgetClearsExpiredAndSignedOutContentAtRefresh() {
         ExamSchedule.Exam first = exam(now.plusSeconds(65), "3D Max");
         ExamSchedule.Exam second = exam(now.plusSeconds(3600), "JavaScript");
-        View active = renderRings(first, 0, now, true);
-        assertEquals(View.VISIBLE, active.findViewById(R.id.widget_exam_rings).getVisibility());
-        assertNull(active.findViewById(R.id.widget_exam_clock));
-        assertEquals(context.getString(R.string.exam_count_unit, context.getString(R.string.exam_seconds), "05"),
-                active.findViewById(R.id.widget_ring_seconds).getContentDescription());
-        assertEquals(now.plusSeconds(6), ExamWidgetUpdates.refreshRingsAt(now, first.start()));
-        assertEquals(now.plusSeconds(1), ExamWidgetUpdates.refreshRingsAt(now, now.plusSeconds(60)));
-        assertEquals(now.plusSeconds(12), ExamWidgetUpdates.refreshRingsAt(now, now.plusSeconds(12)));
-
         View expired = renderRings(first, R.string.widget_exam_empty, first.start(), true);
         assertEquals(View.GONE, expired.findViewById(R.id.widget_exam_rings).getVisibility());
         assertEquals(View.GONE, expired.findViewById(R.id.widget_exam_date).getVisibility());
-        assertNull(expired.findViewById(R.id.widget_exam_clock));
+        assertFalse(expired.findViewById(R.id.widget_exam_ring_clock).isShown());
         View rolled = renderRings(ExamSchedule.next(List.of(first, second), first.start()), 0, first.start(), true);
         assertEquals("JavaScript", text(rolled, R.id.widget_exam_subject));
 
@@ -118,31 +140,36 @@ public class ExamCountdownWidgetTest {
     }
 
     @Test @Config(sdk = 34, qualifiers = "ru-rRU")
-    public void newerLauncherHasLightTintAndFitsFourRingsAtMinimumWidth() {
-        View root = renderRings(exam(now.plusSeconds(65), "3D Max"), 0, now, true);
+    public void newerLauncherHasLightTintAndFitsTheLiveRingAtMinimumSize() {
+        View root = renderRings(exam(now.plusSeconds(65), "Ақпараттық технологиядағы нейрондық желілер"), 0, now, true);
         View container = root.findViewById(R.id.widget_container);
         int tint = container.getBackgroundTintList().getDefaultColor();
         assertTrue("Dark mode must not tint the background black", android.graphics.Color.red(tint) > 185);
         float density = context.getResources().getDisplayMetrics().density;
         int width = Math.round(164 * density);
-        int height = Math.round(100 * density);
+        int height = Math.round(146 * density);
         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         root.layout(0, 0, width, height);
-        int[] rings = {R.id.widget_ring_days, R.id.widget_ring_hours,
-                R.id.widget_ring_minutes, R.id.widget_ring_seconds};
-        for (int id : rings) {
-            View face = root.findViewById(id);
-            assertEquals(Math.round(36 * density), face.getWidth());
-            assertTrue(face.getLeft() >= 0);
-            assertTrue(face.getRight() <= ((View) face.getParent()).getWidth());
-        }
+        View face = root.findViewById(R.id.widget_exam_rings);
+        View clock = root.findViewById(R.id.widget_exam_ring_clock);
+        View subject = root.findViewById(R.id.widget_exam_subject);
+        View date = root.findViewById(R.id.widget_exam_date);
+        assertEquals(Math.round(68 * density), face.getWidth());
+        assertEquals(face.getWidth(), face.getHeight());
+        assertTrue(clock.getRight() <= face.getWidth());
+        assertTrue(subject.getTop() >= face.getBottom());
+        assertTrue(date.getBottom() <= container.getHeight());
     }
 
     private View renderRings(ExamSchedule.Exam exam, int status, Instant at, boolean night) {
+        return renderRings(exam, status, at, night, SystemClock.elapsedRealtime());
+    }
+
+    private View renderRings(ExamSchedule.Exam exam, int status, Instant at, boolean night, long elapsed) {
         PendingIntent open = PendingIntent.getActivity(context, 13, new Intent("exam.test"), PendingIntent.FLAG_IMMUTABLE);
         return ScheduleWidgetViews.examRings(context, AppearancePalette.defaults(night), open,
-                exam, status, at).apply(context, new FrameLayout(context));
+                exam, status, at, elapsed).apply(context, new FrameLayout(context));
     }
 
     private View render(ExamSchedule.Exam exam, int status, long elapsed) {
