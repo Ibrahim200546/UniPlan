@@ -89,11 +89,16 @@ public class ExamCountdownWidgetTest {
 
     @Test public void circularDigitTicksInLauncherViewWithoutAWidgetRefresh() {
         // Mount the exact RemoteViews layout on a host Activity and advance its main looper.
-        try (var host = Robolectric.buildActivity(Activity.class).setup().visible()) {
+        try (var host = Robolectric.buildActivity(Activity.class).setup()) {
             Activity activity = host.get();
             View widget = renderRings(exam(now.plusSeconds(65), "3D Max"), 0, now, false);
             activity.setContentView(widget);
+            host.visible();
+            // Robolectric does not deliver the launcher's window-visibility transition.
+            // Deliver that lifecycle event; do not start or directly tick the clock in the test.
+            widget.dispatchWindowVisibilityChanged(View.VISIBLE);
             Chronometer clock = widget.findViewById(R.id.widget_exam_ring_clock);
+            assertTrue(clock.isShown());
             assertEquals("01:05", clock.getText().toString());
             ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
             assertEquals("01:03", clock.getText().toString());
