@@ -5,7 +5,11 @@ import subprocess
 import sys
 import tempfile
 
-BASE = "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented"
+REPOSITORIES = (
+    "https://maven-central.storage-download.googleapis.com/maven2",
+    "https://repo.maven.apache.org/maven2",
+)
+ARTIFACT = "org/robolectric/android-all-instrumented"
 # API 28, 33 and 34 appear in @Config. API 35 is the build's resource SDK.
 SDKS = {
     "9-robolectric-4913185-2-i7": "24687b9ea919eb20f5e27e47274f2aa711e98eb332d4769d34044a3b4952a71393831d0a3f61ba726dc8fe220673a76138c11a0716f304999e5b029146fe88eb",
@@ -29,12 +33,19 @@ def prepare(directory, sdks=SDKS):
         # Unverified or incomplete downloads never occupy the resolved artifact path.
         with tempfile.TemporaryDirectory(dir=directory) as staging:
             temp = Path(staging) / target.name
-            subprocess.run(
-                ["curl", "--fail", "--silent", "--show-error", "--location",
-                 "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
-                 "--max-time", "180", "--retry", "4", "--retry-all-errors", "--retry-max-time", "300",
-                 "--output", str(temp), f"{BASE}/{version}/{target.name}"], check=True,
-            )
+            for repository in REPOSITORIES:
+                temp.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["curl", "--fail", "--silent", "--show-error", "--location",
+                     "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
+                     "--max-time", "120", "--retry", "2", "--retry-all-errors", "--retry-max-time", "180",
+                     "--output", str(temp), f"{repository}/{ARTIFACT}/{version}/{target.name}"],
+                )
+                if result.returncode == 0:
+                    break
+                print(f"{repository} download failed for {target.name}; trying next source", flush=True)
+            else:
+                raise RuntimeError(f"Could not download Robolectric SDK: {target.name}")
             if checksum(temp) != digest:
                 raise RuntimeError(f"Robolectric SDK checksum mismatch: {target.name}")
             temp.replace(target)
