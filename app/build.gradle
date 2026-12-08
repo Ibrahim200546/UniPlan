@@ -34,6 +34,16 @@ if (firebaseConfig.exists()) {
     }
 }
 
+// Resolve the large framework jars before CI test workers start, rather than letting
+// concurrent workers fetch jars/checksums at test discovery time.
+def ciRobolectric = providers.environmentVariable('GITHUB_ACTIONS').orNull == 'true'
+def robolectricSdks = layout.buildDirectory.dir('robolectric-sdks')
+def prepareRobolectricSdks = tasks.register('prepareRobolectricSdks', Exec) {
+    onlyIf { ciRobolectric }
+    commandLine 'python3', rootProject.file('scripts/prepare-robolectric-sdks.py'),
+            robolectricSdks.get().asFile.absolutePath
+}
+
 android {
     namespace 'kz.uniplan.app'
     compileSdk 35
@@ -84,6 +94,11 @@ android {
             doFirst { testHome.mkdirs(); testTemp.mkdirs() }
             systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
             systemProperty 'maven.repo.local', layout.buildDirectory.dir('robolectric-cache').get().asFile.absolutePath
+            if (ciRobolectric) {
+                dependsOn prepareRobolectricSdks
+                systemProperty 'robolectric.dependency.dir', robolectricSdks.get().asFile.absolutePath
+                systemProperty 'robolectric.offline', 'true'
+            }
         }
     }
     lint { abortOnError true; checkReleaseBuilds true }
