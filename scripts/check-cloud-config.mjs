@@ -13,6 +13,8 @@ for(const [path,method,body] of [
   ['/rest/v1/rpc/save_uniplan_state','POST',JSON.stringify({expected_revision:0,data:{}})],
   ['/rest/v1/rpc/uniplan_chat_share','POST',JSON.stringify({op:'messages',input:{id:'00000000-0000-4000-8000-000000000000'}})],
   ['/rest/v1/rpc/uniplan_chat_photo','POST',JSON.stringify({photo_op:'self',room_id:null,image:null})],
+  ['/rest/v1/uniplan_exam_state?select=revision&limit=0','GET',undefined],
+  ['/rest/v1/rpc/save_uniplan_exams','POST',JSON.stringify({expected_revision:0,data:[]})],
 ]) {
   const reply=await fetch(url+path,{method,headers,body,signal:AbortSignal.timeout(20000)});
   const data=await reply.json();

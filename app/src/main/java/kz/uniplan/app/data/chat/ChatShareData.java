@@ -21,13 +21,51 @@ public final class ChatShareData {
     private ChatShareData() {}
 
     public static JSONArray schedule(List<ScheduleImport.Entry> values) throws JSONException {
+        if (values.isEmpty()) throw new ScheduleShareException(ScheduleShareException.Reason.EMPTY);
+        if (values.size() > MAX_ROWS) throw new ScheduleShareException(ScheduleShareException.Reason.TOO_LARGE);
         JSONArray rows = new JSONArray();
         for (ScheduleImport.Entry value : values) rows.put(new JSONObject()
                 .put("day", value.day).put("number", value.number).put("start", value.start)
-                .put("end", value.end).put("subject", value.subject).put("type", value.type)
-                .put("teacher", value.teacher).put("room", value.room));
+                .put("end", value.end).put("subject", scheduleField(value.subject, 180))
+                .put("type", scheduleField(value.type, 70)).put("teacher", scheduleField(value.teacher, 180))
+                .put("room", scheduleField(value.room, 180)));
+        // PostgreSQL jsonb::text inserts spaces after commas and colons; allow for its expanded representation.
+        if (rows.toString().getBytes(StandardCharsets.UTF_8).length + 16L * rows.length() > ROW_BYTES_LIMIT)
+            throw new ScheduleShareException(ScheduleShareException.Reason.TOO_LARGE);
         decodeSchedule(rows);
         return rows;
+    }
+
+    public static final class ScheduleShareException extends JSONException {
+        public enum Reason { EMPTY, TOO_LARGE }
+        public final Reason reason;
+        private ScheduleShareException(Reason reason) {
+            super(reason.name());
+            this.reason = reason;
+        }
+    }
+
+    // The campus portal intentionally keeps multi-line teacher cells. Flatten only the wire copy,
+    // fitting the existing server schema and preserving valid Unicode code points.
+    private static String scheduleField(String value, int max) {
+        if (value == null) return "";
+        StringBuilder out = new StringBuilder();
+        boolean needsSpace = false;
+        for (int i=0; i<value.length();) {
+            int c = value.codePointAt(i);
+            i += Character.charCount(c);
+            if (Character.getType(c) == Character.FORMAT) continue;
+            if (Character.isISOControl(c) || Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+                needsSpace = out.length() > 0;
+                continue;
+            }
+            if (c >= Character.MIN_SURROGATE && c <= Character.MAX_SURROGATE) continue;
+            if (out.length() + (needsSpace ? 1 : 0) + Character.charCount(c) > max) break;
+            if (needsSpace) out.append(' ');
+            out.appendCodePoint(c);
+            needsSpace = false;
+        }
+        return out.toString();
     }
 
     public static List<ScheduleImport.Entry> decodeSchedule(JSONArray rows) throws JSONException {

@@ -57,7 +57,7 @@ public class ScheduleFragment extends BaseFragment {
         int[] minutes={0,5,10,15,30};String[] labels=new String[minutes.length];int selected=0;
         kz.uniplan.app.notifications.LessonReminders reminders=kz.uniplan.app.UniPlanApp.get(requireContext()).reminders();
         for(int i=0;i<minutes.length;i++){labels[i]=minutes[i]==0?getString(R.string.reminder_off):getString(R.string.reminder_minutes,minutes[i]);if(minutes[i]==reminders.minutes())selected=i;}
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.reminder_title)
+        kz.uniplan.app.util.Dialogs.builder(requireContext()).setTitle(R.string.reminder_title)
                 .setSingleChoiceItems(labels,selected,(dialog,which)->{reminders.setMinutes(minutes[which]);dialog.dismiss();
                     android.widget.Toast.makeText(requireContext(),minutes[which]==0?getString(R.string.reminder_disabled):getString(R.string.reminder_enabled,minutes[which]),android.widget.Toast.LENGTH_SHORT).show();
                     if(minutes[which]>0){
@@ -72,7 +72,7 @@ public class ScheduleFragment extends BaseFragment {
     private void requestExactTime(){
         if(!isAdded())return;
         kz.uniplan.app.notifications.LessonReminders reminders=kz.uniplan.app.UniPlanApp.get(requireContext()).reminders();reminders.refresh();
-        if(android.os.Build.VERSION.SDK_INT>=31&&!reminders.exactAllowed())new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        if(android.os.Build.VERSION.SDK_INT>=31&&!reminders.exactAllowed())kz.uniplan.app.util.Dialogs.builder(requireContext())
                 .setTitle(R.string.reminder_exact_title).setMessage(R.string.reminder_exact_help)
                 .setPositiveButton(R.string.reminder_settings,(dialog,which)->{try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+requireContext().getPackageName())));}catch(android.content.ActivityNotFoundException ignored){}})
                 .setNegativeButton(R.string.cancel,null).show();

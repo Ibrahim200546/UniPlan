@@ -100,6 +100,7 @@ public final class ChatFragment extends Fragment {
     private String room, roomName;
     private boolean busy, hasMore;
     private LobbyState lobbyState;
+    private GroupMembersDialog groupMembers;
     private OnBackPressedCallback lobbyBack;
     private long before;
     private static final long REFRESH_MS=5000;
@@ -194,6 +195,7 @@ public final class ChatFragment extends Fragment {
     }
     @Override public void onPause() { ui.removeCallbacks(refresh); super.onPause(); }
     @Override public void onDestroyView() {
+        closeGroupMembers();
         clearLobby();
         lobbyBack = null;
         worker.shutdownNow();pageWorker.shutdownNow();wallpaperWorker.shutdownNow();avatarWorker.shutdownNow();attachmentWorker.shutdownNow();
@@ -209,6 +211,7 @@ public final class ChatFragment extends Fragment {
     }
 
     private void layout() {
+        closeGroupMembers();
         clearLobby();
         busy=false;pageLoading=false;attaching=false;generation++;
         body.removeAllViews();
@@ -511,7 +514,7 @@ public final class ChatFragment extends Fragment {
                 return;
             }
             if (group) {
-                new AlertDialog.Builder(requireContext()).setTitle(name).setMessage(R.string.chat_join_confirm)
+                kz.uniplan.app.util.Dialogs.builder(requireContext()).setTitle(name).setMessage(R.string.chat_join_confirm)
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(R.string.chat_join, (d,w) ->
                                 request("join", args("id", id), true, response -> open(id, name))).show();
@@ -578,7 +581,7 @@ public final class ChatFragment extends Fragment {
                 lobby.panelLabel(form, getString(R.string.chat_photo_visibility));
                 lobby.panelAction(form, R.string.chat_photo_choose, false, () -> choosePhoto(null));
                 lobby.panelAction(form, R.string.chat_photo_remove, false, () ->
-                        new AlertDialog.Builder(requireContext())
+                        kz.uniplan.app.util.Dialogs.builder(requireContext())
                                 .setMessage(R.string.chat_photo_remove_confirm)
                                 .setNegativeButton(android.R.string.cancel, null)
                                 .setPositiveButton(R.string.chat_photo_remove, (d, w) -> changeAvatar(null))
@@ -901,7 +904,7 @@ public final class ChatFragment extends Fragment {
     private void attachMenu() {
         if (attaching || pendingFileSource != null || pendingFileSave != null) return;
         AttachmentScope scope = attachmentScope();
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        kz.uniplan.app.util.Dialogs.builder(requireContext())
                 .setTitle(R.string.chat_attach_title)
                 .setItems(new CharSequence[]{getText(R.string.chat_attach_file),getText(R.string.chat_attach_data)},
                         (d,which)->{
@@ -912,7 +915,7 @@ public final class ChatFragment extends Fragment {
                                 catch (android.content.ActivityNotFoundException missing) {
                                     pendingFileSource = null; report(R.string.chat_attach_error);
                                 }
-                            } else new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                            } else kz.uniplan.app.util.Dialogs.builder(requireContext())
                                     .setTitle(R.string.chat_attach_data)
                                     .setItems(new CharSequence[]{getText(R.string.chat_attach_schedule),getText(R.string.chat_attach_exams)},
                                             (d2,data)->prepareSharedData(scope,data==0 ? ChatShareData.SCHEDULE : ChatShareData.EXAMS))
@@ -927,7 +930,7 @@ public final class ChatFragment extends Fragment {
         if (uri == null || !"content".equals(uri.getScheme()) || !attachmentActive(scope)) return;
         Context ctx = requireContext().getApplicationContext();
         transfer(scope, () -> ChatAttachmentMenu.fileName(ctx.getContentResolver(),uri), name ->
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                kz.uniplan.app.util.Dialogs.builder(requireContext())
                         .setTitle(R.string.chat_attach_file)
                         .setMessage(getString(R.string.chat_attach_file_confirm,name))
                         .setNegativeButton(R.string.chat_attach_cancel,null)
@@ -979,8 +982,15 @@ public final class ChatFragment extends Fragment {
             UniPlanApp.get(ctx).data().shareSchedule(scope.session,(entries,error)->{
                 if (!attachmentActive(scope)) return;
                 if (error != null || entries == null) {report(R.string.chat_attach_error);return;}
-                try { confirmSharedData(scope,kind,ChatShareData.schedule(entries),entries,List.of()); }
-                catch (JSONException invalid) { report(R.string.chat_attach_data_limit); }
+                try {
+                    JSONArray rows = ChatShareData.schedule(entries);
+                    confirmSharedData(scope,kind,rows,ChatShareData.decodeSchedule(rows),List.of());
+                } catch (ChatShareData.ScheduleShareException rejected) {
+                    report(rejected.reason == ChatShareData.ScheduleShareException.Reason.EMPTY
+                            ? R.string.chat_attach_schedule_empty : R.string.chat_attach_schedule_limit);
+                } catch (JSONException invalid) {
+                    report(R.string.chat_attach_schedule_invalid);
+                }
             });
         } else {
             transfer(scope,()->new ExamStore(ctx,scope.session.uid).read(),exams->{
@@ -1028,13 +1038,15 @@ public final class ChatFragment extends Fragment {
         } else {
             try {
                 ExamStore store = new ExamStore(ctx,scope.session.uid);
-                List<ExamSchedule.Exam> existing = store.read();
-                // Existing records win if time and title match, preserving the destination's room.
-                List<ExamSchedule.Exam> merged = ExamSchedule.merge(data.exams, existing);
                 if (!attachmentActive(scope)) return;
-                if (merged.size() > existing.size()) store.write(merged);
-                int added = Math.max(0,merged.size() - existing.size());
-                reportAttachmentCount(added,data.exams.size()-added);
+                int[] added = {0};
+                store.mutate(existing -> {
+                    // Existing records win if time and title match, preserving the destination's room.
+                    List<ExamSchedule.Exam> merged = ExamSchedule.merge(data.exams, existing);
+                    added[0] = Math.max(0, merged.size() - existing.size());
+                    return added[0] == 0 ? existing : merged;
+                });
+                reportAttachmentCount(added[0],data.exams.size()-added[0]);
             } catch (IllegalArgumentException full) { report(R.string.chat_attach_exam_full); }
             catch (RuntimeException failed) { report(R.string.chat_attach_error); }
         }
@@ -1047,7 +1059,7 @@ public final class ChatFragment extends Fragment {
 
     private void chooseSaveAttachment(FileToSave file) {
         if (!attachmentActive(file.scope) || attaching || pendingFileSave != null || pendingFileSource != null) return;
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        kz.uniplan.app.util.Dialogs.builder(requireContext())
                 .setTitle(R.string.chat_attach_title)
                 .setMessage(getString(R.string.chat_attach_save_confirm,file.name))
                 .setNegativeButton(R.string.chat_attach_cancel,null)
@@ -1270,36 +1282,38 @@ public final class ChatFragment extends Fragment {
             scroller.scrollTo(0, 0);
         }
     }
+    private void closeGroupMembers() {
+        if (groupMembers != null) groupMembers.dismiss();
+        groupMembers = null;
+    }
+
     private void groupInfo(String id) {
-        request("room",args("id",id),true,result->{
-            if(!result.optBoolean("group")){ report(R.string.chat_direct);return; }
-            LinearLayout content=new LinearLayout(requireContext());content.setOrientation(LinearLayout.VERTICAL);
-            content.addView(line(getString(R.string.chat_id,id)));
-            button(content,R.string.chat_copy_id,()->copy(id));
-            boolean owner=result.optBoolean("owner");
-            if(owner) {
-                EditText invite=field(content,R.string.chat_invite_hint,64);
-                JSONArray members=result.getJSONArray("members");
-                button(content,R.string.chat_invite,()->request("invite",args("id",id,"person",invite.getText().toString().trim()),true,r->{
-                    invite.setText("");report(R.string.chat_invited);
-                }));
-                button(content,R.string.chat_remove_member,()->request("remove",args("id",id,"person",invite.getText().toString().trim()),true,r->{
-                    invite.setText("");report(R.string.chat_member_removed);
-                }));
-                if(members.length()>0) content.addView(line(getString(R.string.chat_members)));
-                for(int i=0;i<members.length();i++){
-                    JSONObject member=members.getJSONObject(i);
-                    String memberId=member.getString("id");
-                    button(content,getString(R.string.chat_member_row,member.getString("name"),memberId),()->invite.setText(memberId));
-                }
-            }
-            ScrollView groupScroll=new ScrollView(requireContext());groupScroll.addView(content);
-            AlertDialog dialog=new AlertDialog.Builder(requireContext()).setTitle(R.string.chat_group_info).setView(groupScroll)
-                    .setNegativeButton(android.R.string.cancel,null).create();
-            if(!owner) button(content,R.string.chat_leave,()->new AlertDialog.Builder(requireContext())
-                    .setMessage(R.string.chat_leave_confirm).setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton(R.string.chat_leave,(d,w)->{dialog.dismiss();request("leave",args("id",id),true,r->{memory.evict(session,id);home();});}).show());
-            dialog.show();
+        request("room", args("id", id), true, result -> {
+            if (!result.optBoolean("group")) { report(R.string.chat_direct); return; }
+            closeGroupMembers();
+            final int epoch = generation;
+            final AuthRepository.Session expected = session;
+            final ChatApi client = api;
+            groupMembers = new GroupMembersDialog(requireContext(), id, result.optBoolean("owner"),
+                    result.getJSONArray("members"), () -> copy(id), () -> {
+                        closeGroupMembers();
+                        request("leave", args("id", id), true, r -> {memory.evict(session,id);home();});
+                    }, (op, value, complete) -> {
+                        if (body == null || epoch != generation || auth.current() != expected) return;
+                        JSONObject input = "search".equals(op) ? args("query", value)
+                                : args("id", id, "person", value);
+                        worker.execute(() -> {
+                            JSONObject response = null;
+                            try { response = client.call(expected, op, input); }
+                            catch (Exception ignored) { /* show a retryable inline error */ }
+                            final JSONObject output = response;
+                            ui.post(() -> {
+                                if (body != null && epoch == generation && auth.current() == expected)
+                                    complete.accept(output);
+                            });
+                        });
+                    });
+            groupMembers.show();
         });
     }
 }

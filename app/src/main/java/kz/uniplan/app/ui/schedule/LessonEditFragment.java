@@ -11,7 +11,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import kz.uniplan.app.R;
 import kz.uniplan.app.databinding.FragmentLessonEditBinding;
 import kz.uniplan.app.ui.common.BaseFragment;
@@ -45,9 +45,9 @@ public class LessonEditFragment extends BaseFragment {
             String link=vm.text("meetingUrl").trim();
             if(!link.isEmpty()&&!LessonLinks.valid(link)){b.linkInput.setError(getString(R.string.lesson_invalid_link));return;}
             if(vm.number("subject",0)==0){Toast.makeText(requireContext(),R.string.core_subject_required,Toast.LENGTH_SHORT).show();return;}
-            if(vm.number("end",590)<=vm.number("start",540)){new MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.core_invalid_time).setPositiveButton(R.string.ok,null).show();return;}vm.saveLesson();
+            if(vm.number("end",590)<=vm.number("start",540)){Dialogs.builder(requireContext()).setMessage(R.string.core_invalid_time).setPositiveButton(R.string.ok,null).show();return;}vm.saveLesson();
         });
-        b.deleteButton.setOnClickListener(v->new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.core_delete_lesson).setMessage(R.string.confirm_delete).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.delete,(d,w)->vm.deleteLesson(vm.number("id",0))).show());
+        b.deleteButton.setOnClickListener(v->Dialogs.builder(requireContext()).setTitle(R.string.core_delete_lesson).setMessage(R.string.confirm_delete).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.delete,(d,w)->vm.deleteLesson(vm.number("id",0))).show());
         vm.revision.observe(getViewLifecycleOwner(),revision->render());vm.subjects.observe(getViewLifecycleOwner(),items->updateSubject());
         vm.busy.observe(getViewLifecycleOwner(),busy->{b.progress.setVisibility(busy?View.VISIBLE:View.GONE);enableForm();});
         vm.errors.observe(getViewLifecycleOwner(),event->{String error=event.take();if(error!=null)message(error);});

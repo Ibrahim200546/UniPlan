@@ -37,8 +37,14 @@
     <string name="chat_info">О беседе</string>
     <string name="chat_direct">Личная переписка</string>
     <string name="chat_group_info">О группе</string>
-    <string name="chat_invite_hint">ID пользователя</string>
+    <string name="chat_invite_name_hint">Поиск по имени</string>
+    <string name="chat_invite_name_help">Введите не менее 2 букв. Видны только профили, открытые для поиска.</string>
+    <string name="chat_invite_name_empty">Не нашлось людей, которых можно добавить.</string>
+    <string name="chat_invite_person_confirm">Добавить в группу: %1$s?</string>
+    <string name="chat_remove_person_confirm">Удалить из группы: %1$s?</string>
+    <string name="chat_group_action_error">Действие не выполнено. Попробуйте ещё раз.</string>
     <string name="chat_invite">Добавить участника</string>
+    <string name="chat_member_remove_short">Удалить</string>
     <string name="chat_remove_member">Удалить участника по ID</string>
     <string name="chat_invited">Участник добавлен.</string>
     <string name="chat_member_removed">Участник удалён.</string>

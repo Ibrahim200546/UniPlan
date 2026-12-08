@@ -48,6 +48,7 @@ public final class StudyRepository {
     // Application-scoped repository: observer intentionally lives with the auth service.
     private final Observer<Session> profileInitializer;
     private CloudSync cloud;
+    private kz.uniplan.app.data.exams.ExamCloudSync examCloud;
 
     public StudyRepository(AppDatabase db, AuthRepository auth) {
         this.db = db; this.dao = db.studyDao(); this.auth = auth;
@@ -140,7 +141,10 @@ public final class StudyRepository {
         });
     }
     private static <T> T present(T value) throws Failure { if (value == null) throw new Failure("missing"); return value; }
-    public void configureCloud(SupabaseHttp.Transport transport) { cloud=new CloudSync(db,auth,transport); }
+    public void configureCloud(android.content.Context context,SupabaseHttp.Transport transport) {
+        cloud=new CloudSync(db,auth,transport);
+        examCloud=new kz.uniplan.app.data.exams.ExamCloudSync(context,auth,transport);
+    }
     public void synchronize(CloudSync.Conflict choice,boolean keepLocal,Result<CloudSync.Conflict> callback) {
         final Session captured=auth.current();
         if(captured==null || cloud==null) { main.post(()->callback.done(null,"session")); return; }
@@ -148,6 +152,10 @@ public final class StudyRepository {
             CloudSync.Conflict result=null; String error=null;
             try { if(auth.current()!=captured) throw new Failure("session"); result=cloud.sync(captured,choice,keepLocal); }
             catch(Exception failure) { error="sync"; }
+            if (auth.current()==captured && result==null) {
+                try { examCloud.sync(captured); }
+                catch(Exception failure) { error="sync"; }
+            }
             CloudSync.Conflict conflict=result; String failure=error;
             main.post(()->callback.done(auth.current()==captured?conflict:null,auth.current()==captured?failure:"session"));
         });

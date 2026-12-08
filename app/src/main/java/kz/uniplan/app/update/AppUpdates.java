@@ -20,7 +20,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import java.io.ByteArrayOutputStream;
 import java.lang.ref.WeakReference;
 import java.io.File;
@@ -150,7 +150,7 @@ public final class AppUpdates {
     private static void showOffer(Activity activity) {
         if (dialog != null || offer == null) return;
         ReleaseInfo update = offer;
-        dialog = new MaterialAlertDialogBuilder(activity).setTitle(R.string.update_available)
+        dialog = Dialogs.builder(activity).setTitle(R.string.update_available)
                 .setMessage(activity.getString(R.string.update_offer,update.version))
                 .setNegativeButton(R.string.cancel, (d,w) -> {
                     offer = null; dismissDialog();
@@ -179,7 +179,7 @@ public final class AppUpdates {
         percentLabel = content.findViewById(R.id.update_percent);
         speedLabel = content.findViewById(R.id.update_speed);
         etaLabel = content.findViewById(R.id.update_eta);
-        dialog = new MaterialAlertDialogBuilder(activity).setTitle(R.string.update_downloading)
+        dialog = Dialogs.builder(activity).setTitle(R.string.update_downloading)
                 .setView(content).setCancelable(false)
                 .setNegativeButton(R.string.cancel, (d,w) -> {
                     running.cancelled.set(true);
@@ -335,7 +335,7 @@ public final class AppUpdates {
             // Consume the prompt before leaving this Activity, including when the user cancels.
             prefs(activity).edit().putLong("readyVersion",0).apply();
             if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()) {
-                new MaterialAlertDialogBuilder(activity).setTitle(R.string.update_available).setMessage(R.string.update_permission)
+                Dialogs.builder(activity).setTitle(R.string.update_available).setMessage(R.string.update_permission)
                     .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.ok,(d,w)-> {
                         prefs(activity).edit().putLong("readyVersion",version).putBoolean("awaitingPermission",true).apply();
                         activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())));
