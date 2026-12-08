@@ -18,7 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.view.ContextThemeWrapper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -98,9 +98,7 @@ public final class ExamsFragment extends BaseFragment {
         binding.examSave.setOnClickListener(v -> {
             if (preview == null || !preview.canSave() || !ownsStore()) return;
             try {
-                List<Exam> updated = ExamSchedule.merge(exams, preview.exams());
-                store.write(updated);
-                exams = updated;
+                exams = store.mutate(current -> ExamSchedule.merge(current, preview.exams()));
             } catch (IllegalArgumentException limit) {
                 toast(R.string.exam_error_capacity);
                 return;
@@ -231,15 +229,16 @@ public final class ExamsFragment extends BaseFragment {
         return card;
     }
     private void confirmRemove(Exam exam) {
-        new MaterialAlertDialogBuilder(requireContext())
+        Dialogs.builder(requireContext())
                 .setMessage(getString(R.string.exam_remove_confirm, exam.title()))
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.exam_remove, (dialog, which) -> {
                     if (binding == null || !ownsStore()) return;
-                    List<Exam> updated = new ArrayList<>(exams);
-                    updated.remove(exam);
-                    store.write(updated);
-                    exams = List.copyOf(updated);
+                    exams = store.mutate(current -> {
+                        List<Exam> updated = new ArrayList<>(current);
+                        updated.remove(exam);
+                        return updated;
+                    });
                     renderList();
                     showCountdown();
                 }).show();
@@ -259,8 +258,31 @@ public final class ExamsFragment extends BaseFragment {
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void toast(int text) { Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show(); }
-    @Override public void onStart() { super.onStart(); handler.post(tick); }
-    @Override public void onStop() { handler.removeCallbacks(tick); super.onStop(); }
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener onExamChange = (prefs, key) -> {
+        if (binding != null && ownsStore() && session.uid.equals(key)) refreshExams();
+    };
+    private android.content.SharedPreferences examPrefs() {
+        return requireContext().getSharedPreferences(ExamStore.PREFERENCES, Context.MODE_PRIVATE);
+    }
+    private void refreshExams() {
+        List<Exam> refreshed = store.read();
+        if (!refreshed.equals(exams)) {
+            exams = refreshed;
+            renderList();
+            showCountdown();
+        }
+    }
+    @Override public void onStart() {
+        super.onStart();
+        examPrefs().registerOnSharedPreferenceChangeListener(onExamChange);
+        if (ownsStore()) refreshExams();
+        handler.post(tick);
+    }
+    @Override public void onStop() {
+        examPrefs().unregisterOnSharedPreferenceChangeListener(onExamChange);
+        handler.removeCallbacks(tick);
+        super.onStop();
+    }
     @Override public void onSaveInstanceState(@NonNull Bundle out) {
         super.onSaveInstanceState(out);
         if (binding != null) {

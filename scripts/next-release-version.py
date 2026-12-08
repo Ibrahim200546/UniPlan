@@ -1,4 +1,4 @@
-"""Choose the Android versionName for a release using the last published manifest."""
+"""Validate the shared Android Studio/GitHub version before publishing a release."""
 import json
 import re
 import sys
@@ -12,14 +12,16 @@ def version_parts(value):
 
 
 def next_version(minimum, previous, code):
-    floor = version_parts(minimum)
-    major, minor, patch = version_parts(previous["versionName"])
+    configured = version_parts(minimum)
+    published = version_parts(previous["versionName"])
     if code < previous["versionCode"]:
         raise ValueError("A newer Android build is already published")
     if code == previous["versionCode"]:
-        # A rerun of an already published workflow must keep its version.
-        return previous["versionName"]
-    return ".".join(map(str, max(floor, (major, minor, patch + 1))))
+        if configured != published:
+            raise ValueError("A published build cannot change versionName")
+    elif configured <= published:
+        raise ValueError("Update config/version.txt above the last published version before releasing")
+    return minimum
 
 
 if __name__ == "__main__":

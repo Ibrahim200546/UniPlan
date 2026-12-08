@@ -421,3 +421,45 @@ test('chat attachments enforce room and history access, safe payloads, and priva
     assert.deepEqual(await storageRead(path),[]);
   } finally { await db.close(); }
 });
+
+test('exam snapshots merge through a versioned owner-only endpoint', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated;
+      create schema auth; create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth,public to anon,authenticated;`);
+    const migrations = new URL('../supabase/migrations/', import.meta.url);
+    const file = (await readdir(migrations)).find(x => x.endsWith('_uniplan_exam_state.sql'));
+    await db.exec(await readFile(new URL(file,migrations),'utf8'));
+    const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222';
+    await db.query('insert into auth.users values ($1),($2)',[a,b]);
+    const as = async (id, role = 'authenticated') => {
+      await db.exec('reset role; set role '+role);
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
+    };
+    const get = async () => (await db.query('select revision, exams from public.uniplan_exam_state')).rows;
+    const save = async (rev, exams) => (await db.query('select public.save_uniplan_exams($1,$2::jsonb) as result',
+      [rev,JSON.stringify(exams)])).rows[0].result;
+    const fixture = [{start:1797307200,title:'Пән',room:'315'}];
+    await as('', 'anon');
+    await assert.rejects(get);
+    await assert.rejects(() => save(0,fixture));
+    await as(a);
+    for (const invalid of [{}, [false], [{title:'X',room:''}], [{...fixture[0],title:3}],
+      Array.from({length:201}, () => fixture[0])]) {
+      await assert.rejects(() => save(0,invalid));
+    }
+    assert.deepEqual(await save(0,fixture), {ok:true,revision:1});
+    assert.deepEqual(await save(0,[]), {ok:false,conflict:true});
+    assert.deepEqual((await get())[0].exams,fixture);
+    await as(b);
+    assert.deepEqual(await get(),[]);
+    assert.deepEqual((await db.query('update public.uniplan_exam_state set exams=$1 returning user_id',['[]'])).rows,[]);
+    await assert.rejects(() => db.query("insert into public.uniplan_exam_state values($1,1,'[]')",[a]));
+    await as(a);
+    assert.deepEqual(await save(1,[]),{ok:true,revision:2});
+    assert.deepEqual((await get())[0].exams,[]);
+  } finally { await db.close(); }
+});

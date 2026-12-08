@@ -37,8 +37,14 @@
     <string name="chat_info">Әңгіме туралы</string>
     <string name="chat_direct">Жеке әңгіме</string>
     <string name="chat_group_info">Топ туралы</string>
-    <string name="chat_invite_hint">Пайдаланушының ID нөмірі</string>
+    <string name="chat_invite_name_hint">Аты-жөні бойынша іздеу</string>
+    <string name="chat_invite_name_help">Кемінде 2 әріп енгізіңіз. Іздеуге ашық профильдер ғана көрінеді.</string>
+    <string name="chat_invite_name_empty">Қосуға болатын адам табылмады.</string>
+    <string name="chat_invite_person_confirm">%1$s топқа қосылсын ба?</string>
+    <string name="chat_remove_person_confirm">%1$s топтан шығарылсын ба?</string>
+    <string name="chat_group_action_error">Әрекет орындалмады. Қайталап көріңіз.</string>
     <string name="chat_invite">Қатысушы қосу</string>
+    <string name="chat_member_remove_short">Шығару</string>
     <string name="chat_remove_member">Қатысушыны ID бойынша шығару</string>
     <string name="chat_invited">Қатысушы қосылды.</string>
     <string name="chat_member_removed">Қатысушы шығарылды.</string>

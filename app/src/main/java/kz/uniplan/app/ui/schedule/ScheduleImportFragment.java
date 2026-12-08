@@ -16,7 +16,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import java.util.ArrayList;
 import java.util.List;
 import kz.uniplan.app.R;
@@ -70,7 +70,7 @@ public final class ScheduleImportFragment extends BaseFragment {
         EditText input=new EditText(requireContext());input.setSingleLine(true);input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         input.setHint("https://");input.setText(vm.url().isEmpty()?SchedulePortalPolicy.LOGIN:vm.url());input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2048)});
         int pad=Math.round(24*getResources().getDisplayMetrics().density);input.setPadding(pad,pad,pad,pad);
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.import_website).setMessage(R.string.portal_entry_help).setView(input)
+        Dialogs.builder(requireContext()).setTitle(R.string.import_website).setMessage(R.string.portal_entry_help).setView(input)
                 .setNegativeButton(R.string.cancel,null)
                 .setNeutralButton(R.string.portal_external,(dialog,which)->SchedulePortalDialog.openExternal(requireContext(),input.getText().toString().trim()))
                 .setPositiveButton(R.string.portal_open,(dialog,which)->{

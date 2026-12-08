@@ -14,7 +14,7 @@ import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.ViewModelProvider;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import kz.uniplan.app.R;
 import kz.uniplan.app.data.auth.AuthRepository;
 import kz.uniplan.app.databinding.FragmentAppearanceBinding;
@@ -66,7 +66,7 @@ public final class AppearanceFragment extends BaseFragment {
             public void onStopTrackingTouch(SeekBar bar){}
         });
         binding.applyAppearance.setOnClickListener(v->{if(!model.valid())return;model.save();Appearance.applyActivity(requireActivity());preview();Toast.makeText(requireContext(),R.string.appearance_saved,Toast.LENGTH_SHORT).show();});
-        binding.resetAppearance.setOnClickListener(v->new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.appearance_reset).setMessage(R.string.appearance_reset_message)
+        binding.resetAppearance.setOnClickListener(v->Dialogs.builder(requireContext()).setTitle(R.string.appearance_reset).setMessage(R.string.appearance_reset_message)
                 .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.appearance_reset,(dialog,which)->{model.reset();render();Appearance.applyActivity(requireActivity());Toast.makeText(requireContext(),R.string.appearance_reset_done,Toast.LENGTH_SHORT).show();}).show());
         binding.previewButton.setOnClickListener(v->Toast.makeText(requireContext(),R.string.appearance_preview_action,Toast.LENGTH_SHORT).show());
         render();

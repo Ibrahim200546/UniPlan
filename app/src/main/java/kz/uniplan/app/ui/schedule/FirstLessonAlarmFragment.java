@@ -29,7 +29,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.location.LocationManagerCompat;
 import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import java.text.DateFormat;
 import java.time.ZoneId;
 import java.util.Date;
@@ -243,7 +243,7 @@ public final class FirstLessonAlarmFragment extends BaseFragment {
         if (start < 0) { say(R.string.first_alarm_no_lessons); return; }
         long at = start - lead * 60000L;
         if (at <= now) { say(R.string.first_alarm_too_late); return; }
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.first_alarm_title)
+        Dialogs.builder(requireContext()).setTitle(R.string.first_alarm_title)
                 .setMessage(getString(R.string.first_alarm_confirm, format(start), format(at), km, lead))
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.first_alarm_set, (dialog, which) -> saveAlarm(start, at)).show();

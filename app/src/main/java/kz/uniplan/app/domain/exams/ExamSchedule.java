@@ -68,6 +68,23 @@ public final class ExamSchedule {
         return List.copyOf(merged);
     }
 
+    /** Keeps independent device edits; only local entries previously seen in base can be deleted. */
+    public static List<Exam> reconcile(List<Exam> base, List<Exam> local, List<Exam> remote) {
+        Map<List<Object>, Exam> before = new LinkedHashMap<>();
+        Map<List<Object>, Exam> after = new LinkedHashMap<>();
+        Map<List<Object>, Exam> result = new LinkedHashMap<>();
+        for (Exam exam : base) before.put(key(exam), exam);
+        for (Exam exam : local) after.put(key(exam), exam);
+        for (Exam exam : remote) result.put(key(exam), exam);
+        for (var entry : before.entrySet()) {
+            if (!after.containsKey(entry.getKey()) && entry.getValue().equals(result.get(entry.getKey())))
+                result.remove(entry.getKey());
+        }
+        for (var entry : after.entrySet()) {
+            if (!entry.getValue().equals(before.get(entry.getKey()))) result.put(entry.getKey(), entry.getValue());
+        }
+        return merge(List.of(), new ArrayList<>(result.values()));
+    }
     private static List<Object> key(Exam exam) {
         return List.of(exam.start(), Normalizer.normalize(exam.title(), Normalizer.Form.NFC)
                 .toLowerCase(Locale.ROOT));

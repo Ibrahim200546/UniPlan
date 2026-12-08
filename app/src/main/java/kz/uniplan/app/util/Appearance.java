@@ -59,6 +59,9 @@ public final class Appearance {
         card.setTag(R.id.appearance_card_tone,tone);applyCard(card);
     }
     public static void applyRow(View row) { applyLocal(row,null); }
+    static void applyDialogContent(View view, int surface) {
+        walk(view,palette(view.getContext()),surface,false,glass(view),isNight(view.getContext()),null);
+    }
     private static void applyLocal(View view,Integer fallback) {
         AppearancePalette p=palette(view.getContext());
         boolean glass=glass(view);

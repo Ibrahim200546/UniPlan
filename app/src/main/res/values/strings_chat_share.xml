@@ -22,4 +22,7 @@
     <string name="chat_attach_exam_out">Чатқа емтихан атауы, уақыты және аудитория жіберіледі.</string>
     <string name="chat_attach_add_info">Бар жазбалар сақталады. Қайталанатын жазбалар қосылмайды.</string>
     <string name="chat_attach_exam_zone">Емтихан уақыты Қазақстан уақытымен (UTC+5) көрсетілген.</string>
+    <string name="chat_attach_schedule_empty">Кестеде жіберетін сабақ жоқ.</string>
+    <string name="chat_attach_schedule_limit">Кесте бір хабарламаға сыймайды. Оны файл ретінде жіберуге болады.</string>
+    <string name="chat_attach_schedule_invalid">Кестеде жіберуге жарамсыз сабақ бар. Сабақтың атауы мен уақытын тексеріңіз.</string>
 </resources>

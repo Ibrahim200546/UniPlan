@@ -11,7 +11,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Toast;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import kz.uniplan.app.R;
 import kz.uniplan.app.data.auth.AuthRepository;
 import kz.uniplan.app.databinding.FragmentProfileBinding;
@@ -39,7 +39,7 @@ public final class ProfileFragment extends BaseFragment {
             model.synchronizedProfile.setValue(null);
         } });
         model.conflict.observe(getViewLifecycleOwner(),conflict->{ if(conflict!=null) {
-            new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.sync_conflict).setMessage(R.string.sync_conflict_help)
+            Dialogs.builder(requireContext()).setTitle(R.string.sync_conflict).setMessage(R.string.sync_conflict_help)
                 .setNegativeButton(R.string.cancel,null)
                 .setPositiveButton(R.string.sync_keep_local,(d,w)->confirmSync(true))
                 .setNeutralButton(R.string.sync_keep_remote,(d,w)->confirmSync(false)).show();
@@ -47,10 +47,10 @@ public final class ProfileFragment extends BaseFragment {
         binding.subjects.setOnClickListener(v->NavHostFragment.findNavController(this).navigate(R.id.subjectListFragment));
         binding.appearance.setOnClickListener(v->NavHostFragment.findNavController(this).navigate(R.id.appearanceFragment));
         binding.seed.setVisibility(app().auth().isDemo()?View.VISIBLE:View.GONE);
-        binding.seed.setOnClickListener(v->new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.profile_seed).setMessage(R.string.profile_seed_help).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.add,(d,w)->model.seed()).show());
-        binding.signOut.setOnClickListener(v->new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.sign_out).setMessage(R.string.profile_signout_help).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.sign_out,(d,w)->app().auth().signOut()).show());
+        binding.seed.setOnClickListener(v->Dialogs.builder(requireContext()).setTitle(R.string.profile_seed).setMessage(R.string.profile_seed_help).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.add,(d,w)->model.seed()).show());
+        binding.signOut.setOnClickListener(v->Dialogs.builder(requireContext()).setTitle(R.string.sign_out).setMessage(R.string.profile_signout_help).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.sign_out,(d,w)->app().auth().signOut()).show());
         binding.checkUpdates.setOnClickListener(v->kz.uniplan.app.update.AppUpdates.check(requireActivity(),true));
-        binding.about.setOnClickListener(v->new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.about_title)
+        binding.about.setOnClickListener(v->Dialogs.builder(requireContext()).setTitle(R.string.about_title)
             .setMessage(getString(R.string.about_text, kz.uniplan.app.BuildConfig.VERSION_NAME)).setPositiveButton(R.string.ok,null).show());
         binding.learn.setOnClickListener(v->{ try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://developer.android.com/guide"))); } catch(ActivityNotFoundException e) { message("unknown"); } });
         setupSpinner(binding.theme,R.array.theme_options,app().prefs().theme(),position->{ if(position!=app().prefs().theme()) app().prefs().setTheme(position); });
@@ -60,7 +60,7 @@ public final class ProfileFragment extends BaseFragment {
         model.result.observe(getViewLifecycleOwner(),result->{ if(result==null) return; if(result.equals("saved")||result.startsWith("seeded")) Toast.makeText(requireContext(),result.equals("saved")?R.string.saved:result.equals("seeded")?R.string.profile_seed_done:R.string.profile_seed_already,Toast.LENGTH_LONG).show(); else message(result); model.result.setValue(null); });
     }
     private void confirmSync(boolean keepLocal) {
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.sync_replace_title)
+        Dialogs.builder(requireContext()).setTitle(R.string.sync_replace_title)
             .setMessage(keepLocal?R.string.sync_replace_local:R.string.sync_replace_remote)
             .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.ok,(d,w)->model.sync(true,keepLocal)).show();
     }

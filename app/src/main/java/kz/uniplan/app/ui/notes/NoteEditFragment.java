@@ -14,7 +14,7 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import com.google.android.material.snackbar.Snackbar;
 import kz.uniplan.app.R;
 import kz.uniplan.app.data.local.entity.SubjectEntity;
@@ -69,7 +69,7 @@ public final class NoteEditFragment extends BaseFragment {
             }
         });
         binding.noteSave.setOnClickListener(v -> vm.save());
-        binding.noteDelete.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+        binding.noteDelete.setOnClickListener(v -> Dialogs.builder(requireContext())
                 .setTitle(R.string.confirm_delete).setMessage(vm.titleText())
                 .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.delete, (dialog, which) -> vm.delete()).show());
         binding.noteSubject.setOnClickListener(v -> {
@@ -129,7 +129,7 @@ public final class NoteEditFragment extends BaseFragment {
         if (Boolean.TRUE.equals(vm.busy.getValue())) { show(R.string.loading); return; }
         if (vm.isDirty()) {
             exitDialogShowing = true;
-            new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.notes_discard_title).setMessage(R.string.notes_discard_message)
+            Dialogs.builder(requireContext()).setTitle(R.string.notes_discard_title).setMessage(R.string.notes_discard_message)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.notes_discard, (dialog, which) -> NavHostFragment.findNavController(this).navigateUp())
                     .setOnDismissListener(dialog -> exitDialogShowing = false).show();
@@ -158,7 +158,7 @@ public final class NoteEditFragment extends BaseFragment {
         menu.show();
     }
     private void confirmRead(boolean external) {
-        new MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.notes_copy_confirm)
+        Dialogs.builder(requireContext()).setMessage(R.string.notes_copy_confirm)
                 .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.ok, (dialog, which) -> vm.readCopy(external)).show();
     }
     @Override public void onDestroyView() {

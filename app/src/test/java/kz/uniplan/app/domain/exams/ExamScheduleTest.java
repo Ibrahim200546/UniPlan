@@ -58,4 +58,16 @@ public class ExamScheduleTest {
         assertEquals(new ExamSchedule.Remaining(2, 2, 0, 0),
                 ExamSchedule.Remaining.until(first.start(), later.start()));
     }
+    @Test public void cloudReconcilesNewDevicesAndPreciseRemovals() {
+        var first = ExamSchedule.parse(HEADER + ROW).exams().get(0);
+        var later = new ExamSchedule.Exam(first.start().plusSeconds(180_000), "Пән C", "");
+        var movedRoom = new ExamSchedule.Exam(first.start(), first.title(), "317");
+        assertEquals(List.of(first, later), ExamSchedule.reconcile(List.of(), List.of(first), List.of(later)));
+        assertEquals(List.of(first), ExamSchedule.reconcile(List.of(), List.of(), List.of(first)));
+        assertEquals(List.of(later), ExamSchedule.reconcile(List.of(first), List.of(), List.of(first, later)));
+        assertEquals(List.of(movedRoom, later), ExamSchedule.reconcile(List.of(first), List.of(), List.of(movedRoom, later)));
+        assertEquals(List.of(movedRoom, later),
+                ExamSchedule.reconcile(List.of(first), List.of(movedRoom), List.of(first, later)));
+        assertEquals(List.of(), ExamSchedule.reconcile(List.of(first), List.of(first), List.of()));
+    }
 }

@@ -10,7 +10,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import kz.uniplan.app.util.Dialogs;
 import kz.uniplan.app.R;
 import kz.uniplan.app.databinding.FragmentSubjectEditBinding;
 import kz.uniplan.app.ui.common.BaseFragment;
@@ -45,7 +45,7 @@ public class SubjectEditFragment extends BaseFragment {
             try{vm.saveSubject(AppearancePalette.parseHex(b.colorHex.getText().toString()));}
             catch(IllegalArgumentException invalid){b.colorHex.setError(getString(R.string.subject_color_invalid));}
         });
-        b.deleteButton.setOnClickListener(v->new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.core_delete_subject).setMessage(R.string.core_subject_delete_hint).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.delete,(d,w)->vm.deleteSubject(vm.number("id",0))).show());
+        b.deleteButton.setOnClickListener(v->Dialogs.builder(requireContext()).setTitle(R.string.core_delete_subject).setMessage(R.string.core_subject_delete_hint).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.delete,(d,w)->vm.deleteSubject(vm.number("id",0))).show());
         vm.revision.observe(getViewLifecycleOwner(),revision->render());
         vm.busy.observe(getViewLifecycleOwner(),busy->{b.progress.setVisibility(busy?View.VISIBLE:View.GONE);enableForm();});
         vm.errors.observe(getViewLifecycleOwner(),event->{String error=event.take();if(error!=null)message(error);});

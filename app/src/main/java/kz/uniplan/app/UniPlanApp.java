@@ -25,7 +25,7 @@ public final class UniPlanApp extends Application {
         data=new StudyRepository(AppDatabase.get(this),auth);
         if(auth.supportsCloud()) {
             kz.uniplan.app.data.auth.SupabaseHttp http=new kz.uniplan.app.data.auth.SupabaseHttp(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_PUBLISHABLE_KEY);
-            data.configureCloud(http::request);
+            data.configureCloud(this,http::request);
         }
         files=new NoteFiles(this,auth);
         reminders=new kz.uniplan.app.notifications.LessonReminders(this);

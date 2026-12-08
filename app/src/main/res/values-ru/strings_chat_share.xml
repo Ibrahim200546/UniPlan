@@ -22,4 +22,7 @@
     <string name="chat_attach_exam_out">В чат будут отправлены названия экзаменов, время и аудитории.</string>
     <string name="chat_attach_add_info">Существующие записи сохранятся. Повторы добавлены не будут.</string>
     <string name="chat_attach_exam_zone">Время экзаменов указано по Казахстану (UTC+5).</string>
+    <string name="chat_attach_schedule_empty">В расписании нет занятий для отправки.</string>
+    <string name="chat_attach_schedule_limit">Расписание не помещается в одно сообщение. Его можно отправить файлом.</string>
+    <string name="chat_attach_schedule_invalid">В расписании есть запись, которую нельзя отправить. Проверьте название и время занятия.</string>
 </resources>

@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import kz.uniplan.app.domain.exams.ExamSchedule;
 import kz.uniplan.app.domain.schedule.ScheduleImport;
+import kz.uniplan.app.domain.schedule.ScheduleParser;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.junit.Test;
@@ -30,6 +31,55 @@ public final class ChatShareDataTest {
         assertEquals("Деректер қоры",decoded.subject);
         assertEquals("323",decoded.room);
         assertEquals(685,decoded.start);
+    }
+
+    @Test public void portalTimetableWithMultilineTeachersSharesAllTwentyThreeLessons() throws Exception {
+        StringBuilder table = new StringBuilder("<table><tr><th>День</th><th>Занятие</th><th>Время</th>"
+                + "<th>Наименование дисциплины</th><th>Вид занятия</th><th>Фио преподавателя</th>"
+                + "<th>Аудитория</th><th>Ссылка ВКС</th><th>Логин/пароль ВКС</th></tr>");
+        for (int i=0; i<23; i++) {
+            table.append("<tr><td>").append(i < 12 ? "ПН" : "ВТ").append("</td><td>")
+                    .append(i % 12 + 1).append("</td><td>").append(8 + i % 12)
+                    .append(":30-").append(8 + i % 12)
+                    .append(":50</td><td>3D Max-та моделдеу</td><td>Дәріс</td>"
+                            + "<td>магистр<br>оқытушы - дәріскер<br>Оразбаева Асель Айтмухамедовна</td>"
+                            + "<td>321 (А.Т.Қожамқұлов атындағы сымсыз компьютерлік желілер зертханасы)"
+                            + " (№ 2 оқу ғимараты)</td><td>https://example.test/private</td>"
+                            + "<td>private-login</td></tr>");
+        }
+        ScheduleImport.Preview imported = ScheduleParser.parse(table.append("</table>").toString());
+        assertTrue(imported.canImport());
+        assertEquals(23, imported.entries.size());
+        assertTrue(imported.entries.get(0).teacher.contains("\n"));
+        JSONArray wire = ChatShareData.schedule(imported.entries);
+        assertFalse(wire.toString().contains("private"));
+        List<ScheduleImport.Entry> received = ChatShareData.decodeSchedule(wire);
+        assertEquals(23, received.size());
+        assertEquals("магистр оқытушы - дәріскер Оразбаева Асель Айтмухамедовна", received.get(0).teacher);
+        assertEquals(imported.entries.get(22).start, received.get(22).start);
+        assertEquals(imported.entries.get(22).room, received.get(22).room);
+        assertTrue(imported.entries.get(0).teacher.contains("\n")); // Sending does not edit local data.
+    }
+
+    @Test public void oversizedLocalFieldsAreBoundedWithoutSplittingUnicode() throws Exception {
+        ScheduleImport.Entry room = new ScheduleImport.Entry(1, 1, 1, 510, 560,
+                "Бағдарламалау", "x".repeat(100), "А".repeat(179) + "🧑", "321 " + "Ұ".repeat(400), "");
+        ScheduleImport.Entry wire = ChatShareData.decodeSchedule(ChatShareData.schedule(List.of(room))).get(0);
+        assertEquals("Бағдарламалау", wire.subject);
+        assertEquals(70, wire.type.length());
+        assertEquals(179, wire.teacher.length());
+        assertTrue(wire.room.startsWith("321 "));
+        assertEquals(180, wire.room.length());
+    }
+
+    @Test public void reportsEmptyAndRealPayloadLimitSeparately() throws Exception {
+        ScheduleImport.Entry wide = new ScheduleImport.Entry(1, 1, 1, 510, 560,
+                "Ә".repeat(180), "Ө".repeat(70), "Ұ".repeat(180), "Ү".repeat(180), "");
+        assertEquals(ChatShareData.ScheduleShareException.Reason.EMPTY, assertThrows(
+                ChatShareData.ScheduleShareException.class, () -> ChatShareData.schedule(List.of())).reason);
+        assertEquals(ChatShareData.ScheduleShareException.Reason.TOO_LARGE, assertThrows(
+                ChatShareData.ScheduleShareException.class,
+                () -> ChatShareData.schedule(java.util.Collections.nCopies(250, wide))).reason);
     }
 
     @Test public void malformedRowsAreNotPartiallyImported() throws Exception {

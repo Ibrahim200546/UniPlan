@@ -58,7 +58,7 @@ final class ChatAttachmentMenu {
         for (ExamSchedule.Exam item : exams) {
             append(block, extra(clock.format(item.start()) + "\n" + item.title(), item.room()), 15);
         }
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+        kz.uniplan.app.util.Dialogs.builder(context)
                 .setTitle(context.getString(R.string.chat_attach_preview) + " · " + context.getString(label(kind)))
                 .setView(scroll)
                 .setNegativeButton(R.string.chat_attach_cancel, null)

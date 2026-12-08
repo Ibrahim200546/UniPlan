@@ -138,6 +138,7 @@ public final class SchedulePortalDialog extends DialogFragment {
         Window window = dialog == null ? null : dialog.getWindow();
         if (window != null) window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT);
+        if (dialog != null) kz.uniplan.app.util.Dialogs.styleFullScreen(dialog);
     }
 
     private MaterialButton button(LinearLayout row, int title, Runnable run) {
